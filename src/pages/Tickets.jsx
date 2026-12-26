@@ -99,7 +99,8 @@ export const Tickets = () => {
               <div className="summary-top-row">
                 <div className="summary-badge">{event.city} CHAPTER</div>
                 <span className={`ticket-availability-pill avail-${availability.toLowerCase()}`}>
-                  {availabilityLabel}
+                  <span className="availability-dot" aria-hidden="true" />
+                  <span>{availabilityLabel}</span>
                 </span>
               </div>
               <h2 className="summary-title">{event.title}</h2>

@@ -41,40 +41,15 @@ export const Home = () => {
   }, []);
 
   return (
-    <div className="page-wrapper">
-      {/* 1. Hero Section */}
-      <section className="hero-section">
-        <div className="container">
-          <div className="hero-content text-center">
-            <span className="hero-badge">THE ARENA IS WAITING</span>
-            <h1 className="hero-title">
-              HOUSE OF <span>HUMOUR</span>
-            </h1>
-            <p className="hero-tagline">
-              India's Biggest Stand-Up Comedy Talent Hunt
-            </p>
-            <div className="hero-cta-group">
-              <Link to="/participate" className="btn btn-primary">
-                <span className="material-symbols-outlined">mic</span>
-                <span>PARTICIPATE AS COMEDIAN</span>
-              </Link>
-              <Link to="/tickets" className="btn btn-secondary">
-                <span className="material-symbols-outlined">confirmation_number</span>
-                <span>GET TICKETS</span>
-              </Link>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* 2. Featured Video Section (Section 30: "Featured video coming soon" if none) */}
+    <div className="page-wrapper home-page">
+      {/* 1. Featured Video Spotlight Section */}
       <section className="section-watch">
         <div className="container">
-          <div className="section-header text-center">
-            <span className="section-eyebrow">WATCH HOH</span>
-            <h2 className="section-title">
-              {featuredVideo?.title || 'FEATURED AUDITION'}
-            </h2>
+          <div className="section-header watch-header text-center">
+            <span className="section-eyebrow watch-eyebrow">
+              <span className="watch-live-dot" aria-hidden="true" />
+              <span>WATCH HOH • SPOTLIGHT</span>
+            </span>
           </div>
 
           {featuredVideo && featuredVideo.youtubeUrl ? (
@@ -91,7 +66,66 @@ export const Home = () => {
         </div>
       </section>
 
-      {/* 3. Next Event Section (Section 30: "Next event coming soon" if none) */}
+      {/* 2. Hero Arena Showcase */}
+      <section className="hero-section">
+        <div className="container">
+          <div className="hero-stage-card">
+            <div className="hero-stage-glow" aria-hidden="true" />
+            <div className="hero-content text-center">
+              <span className="hero-badge">THE ARENA IS WAITING</span>
+              <h1 className="hero-title">
+                HOUSE OF <span>HUMOUR</span>
+              </h1>
+              <p className="hero-tagline">
+                India's Biggest Stand-Up Comedy Talent Hunt
+              </p>
+
+              <div className="hero-cta-group">
+                <Link to="/participate" className="btn btn-primary">
+                  <span className="material-symbols-outlined">mic</span>
+                  <span>PARTICIPATE AS COMEDIAN</span>
+                </Link>
+                <Link to="/tickets" className="btn btn-secondary">
+                  <span className="material-symbols-outlined">confirmation_number</span>
+                  <span>GET TICKETS</span>
+                </Link>
+                <Link to="/recap" className="btn btn-outline-secondary">
+                  <span className="material-symbols-outlined">emoji_events</span>
+                  <span>SEASON ARCHIVE</span>
+                </Link>
+              </div>
+
+              <div className="hero-pillars-grid">
+                <Link to="/participate" className="hero-pillar-card">
+                  <span className="pillar-num">01</span>
+                  <div className="pillar-body">
+                    <strong>RAW STAND-UP SETS</strong>
+                    <span>Audition online to step onto the live battleground stage.</span>
+                  </div>
+                </Link>
+
+                <Link to="/tickets" className="hero-pillar-card">
+                  <span className="pillar-num">02</span>
+                  <div className="pillar-body">
+                    <strong>CROWD DECIBEL ROAR</strong>
+                    <span>Audiences bring the energy, laughs, and unfiltered atmosphere.</span>
+                  </div>
+                </Link>
+
+                <Link to="/recap" className="hero-pillar-card">
+                  <span className="pillar-num">03</span>
+                  <div className="pillar-body">
+                    <strong>SEASON CHAMPIONS</strong>
+                    <span>Relive iconic winner sets, performances, and season moments.</span>
+                  </div>
+                </Link>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* 3. Next Event Section */}
       <section className="section-next-event">
         <div className="container">
           <div className="section-header text-center">
@@ -101,6 +135,7 @@ export const Home = () => {
 
           {loading ? (
             <div className="loading-card text-center">
+              <div className="spinner-border" />
               <p>Finding next tour date...</p>
             </div>
           ) : nextEvent ? (

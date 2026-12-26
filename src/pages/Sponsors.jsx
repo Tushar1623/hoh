@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { api } from '../services/api.js';
 import { useEscapeKey } from '../hooks/useEscapeKey.js';
+import SponsorProfileModal from '../components/SponsorProfileModal.jsx';
+import { normalizeExternalHref } from '../utils/seo.js';
 
 export const Sponsors = () => {
   const [sponsors, setSponsors] = useState([]);
@@ -8,6 +10,7 @@ export const Sponsors = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [partnerModalOpen, setPartnerModalOpen] = useState(false);
+  const [selectedSponsor, setSelectedSponsor] = useState(null);
 
   useEscapeKey(partnerModalOpen, () => setPartnerModalOpen(false));
 
@@ -133,49 +136,80 @@ export const Sponsors = () => {
           /* Active Sponsors Grid */
           <div className="sponsors-content-wrap">
             <div className="sponsors-grid">
-              {sponsors.map((sponsor) => (
-                <div key={sponsor.id || sponsor._id} className="sponsor-card">
-                  <div className="sponsor-logo-box">
-                    {sponsor.logo ? (
-                      <img
-                        src={sponsor.logo}
-                        alt={`${sponsor.name} logo`}
-                        className="sponsor-logo-img"
-                        loading="lazy"
-                        onError={(e) => {
-                          e.currentTarget.style.display = 'none';
-                          const fallback = e.currentTarget.parentElement.querySelector('.sponsor-logo-fallback');
-                          if (fallback) fallback.style.display = 'flex';
-                        }}
-                      />
-                    ) : null}
-                    <div
-                      className="sponsor-logo-fallback"
-                      style={{ display: sponsor.logo ? 'none' : 'flex' }}
-                    >
-                      <span>{sponsor.name.slice(0, 2).toUpperCase()}</span>
-                    </div>
-                  </div>
+              {sponsors.map((sponsor) => {
+                const desc = sponsor.shortDescription || sponsor.description || '';
+                const safeWebsite = normalizeExternalHref(sponsor.website);
 
-                  <div className="sponsor-info">
-                    <h3 className="sponsor-name">{sponsor.name}</h3>
-                    {sponsor.description && (
-                      <p className="sponsor-description">{sponsor.description}</p>
-                    )}
-                    {sponsor.website && (
-                      <a
-                        href={sponsor.website.startsWith('http') ? sponsor.website : `https://${sponsor.website}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="sponsor-website-link"
+                return (
+                  <article
+                    key={sponsor.id || sponsor._id}
+                    className="sponsor-card season-sponsor-card"
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => setSelectedSponsor(sponsor)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        setSelectedSponsor(sponsor);
+                      }
+                    }}
+                  >
+                    <div className="sponsor-logo-box">
+                      {sponsor.logo ? (
+                        <img
+                          src={sponsor.logo}
+                          alt={`${sponsor.name} logo`}
+                          className="sponsor-logo-img"
+                          loading="lazy"
+                          onError={(e) => {
+                            e.currentTarget.style.display = 'none';
+                            const fallback = e.currentTarget.parentElement.querySelector('.sponsor-logo-fallback');
+                            if (fallback) fallback.style.display = 'flex';
+                          }}
+                        />
+                      ) : null}
+                      <div
+                        className="sponsor-logo-fallback"
+                        style={{ display: sponsor.logo ? 'none' : 'flex' }}
                       >
-                        <span>Visit Website</span>
-                        <span className="material-symbols-outlined">arrow_outward</span>
-                      </a>
-                    )}
-                  </div>
-                </div>
-              ))}
+                        <span>{sponsor.name.slice(0, 2).toUpperCase()}</span>
+                      </div>
+                    </div>
+
+                    <div className="sponsor-info">
+                      <h3 className="sponsor-name">{sponsor.name}</h3>
+                      {desc && (
+                        <p className="sponsor-description">{desc}</p>
+                      )}
+                      <div className="sponsor-card-footer-links">
+                        <button
+                          type="button"
+                          className="sponsor-website-link sponsor-explore-btn"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setSelectedSponsor(sponsor);
+                          }}
+                        >
+                          <span>Explore Profile</span>
+                          <span className="material-symbols-outlined">arrow_outward</span>
+                        </button>
+                        {safeWebsite && (
+                          <a
+                            href={safeWebsite}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="sponsor-direct-site-link"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            <span>Website</span>
+                            <span className="material-symbols-outlined">open_in_new</span>
+                          </a>
+                        )}
+                      </div>
+                    </div>
+                  </article>
+                );
+              })}
             </div>
 
             {/* Partnership invitation banner */}
@@ -275,6 +309,11 @@ export const Sponsors = () => {
           </div>
         </div>
       )}
+
+      <SponsorProfileModal
+        sponsor={selectedSponsor}
+        onClose={() => setSelectedSponsor(null)}
+      />
     </div>
   );
 };

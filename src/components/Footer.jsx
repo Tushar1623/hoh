@@ -6,28 +6,33 @@ export const Footer = () => {
     <footer className="site-footer">
       <div className="container">
         <div className="footer-simple-content">
-          <div className="footer-brand">
-            <img src="/HoH.jpg" alt="HoH" width="32" height="32" className="footer-logo-img" />
-            <span className="footer-title">
-              HOUSE OF <span style={{ color: 'var(--orange)' }}>HUMOUR</span>
-            </span>
-          </div>
+          <Link to="/" className="footer-brand">
+            <img src="/HoH.jpg" alt="HoH" width="36" height="36" className="footer-logo-img" />
+            <div>
+              <span className="footer-title">
+                HOUSE OF <span style={{ color: 'var(--orange)' }}>HUMOUR</span>
+              </span>
+              <span className="footer-tagline">India&apos;s Stand-Up Comedy Talent Hunt</span>
+            </div>
+          </Link>
 
           <nav className="footer-nav" aria-label="Footer Navigation">
             <Link to="/">Home</Link>
-            <span className="footer-nav-divider">|</span>
             <Link to="/participate">Participate</Link>
-            <span className="footer-nav-divider">|</span>
             <Link to="/tickets">Tickets</Link>
-            <span className="footer-nav-divider">|</span>
             <Link to="/recap">Recap</Link>
-            <span className="footer-nav-divider">|</span>
             <Link to="/sponsors">Sponsors</Link>
           </nav>
+
+          <div className="footer-cta-actions">
+            <Link to="/participate" className="btn btn-primary btn-xs">
+              AUDITION NOW
+            </Link>
+          </div>
         </div>
 
         <div className="footer-bottom">
-          <p>&copy; {new Date().getFullYear()} HOUSE OF HUMOUR (HoH). India’s Biggest Stand-Up Comedy Talent Hunt.</p>
+          <p>&copy; {new Date().getFullYear()} HOUSE OF HUMOUR (HoH). India&apos;s Biggest Stand-Up Comedy Talent Hunt.</p>
         </div>
       </div>
     </footer>
