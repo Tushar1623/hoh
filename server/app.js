@@ -26,7 +26,7 @@ app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
 const LOCAL_DEV_ORIGIN_RE = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\]|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2\d|3[0-1])\.\d{1,3}\.\d{1,3})(:\d+)?$/i;
-const HOSTED_PREVIEW_ORIGIN_RE = /^https?:\/\/[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(vercel\.app|onrender\.com|netlify\.app|pages\.dev)(?::\d+)?$/i;
+const HOSTED_PREVIEW_ORIGIN_RE = /^https?:\/\/[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(vercel\.app|onrender\.com|netlify\.app|pages\.dev|hostingersite\.com)(?::\d+)?$/i;
 
 /**
  * Parses comma-separated origin URLs from env vars and expands www./apex siblings.
