@@ -108,6 +108,14 @@ export const api = {
     return request(`/recap/seasons/${encodeURIComponent(slug)}/videos`);
   },
 
+  getRecapSeasonSponsors(slug) {
+    return request(`/recap/seasons/${encodeURIComponent(slug)}/sponsors`);
+  },
+
+  getRecapSponsor(idOrSlug) {
+    return request(`/recap/sponsors/${encodeURIComponent(idOrSlug)}`);
+  },
+
   getRecapVideo(id) {
     return request(`/recap/videos/${encodeURIComponent(id)}`);
   },
@@ -265,6 +273,38 @@ export const api = {
 
   deleteRecapVideo(id) {
     return request(`/admin/recap/videos/${encodeURIComponent(id)}`, {
+      method: 'DELETE'
+    });
+  },
+
+  // Admin Season-Specific Sponsors
+  getAdminRecapSeasonSponsors(seasonId) {
+    return request(`/admin/recap/seasons/${encodeURIComponent(seasonId)}/sponsors`);
+  },
+
+  assignRecapSeasonSponsor(seasonId, payload) {
+    return request(`/admin/recap/seasons/${encodeURIComponent(seasonId)}/sponsors`, {
+      method: 'POST',
+      body: JSON.stringify(payload)
+    });
+  },
+
+  updateRecapSeasonSponsor(seasonId, assignmentId, payload) {
+    return request(`/admin/recap/seasons/${encodeURIComponent(seasonId)}/sponsors/${encodeURIComponent(assignmentId)}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload)
+    });
+  },
+
+  reorderRecapSeasonSponsors(seasonId, orderedIds) {
+    return request(`/admin/recap/seasons/${encodeURIComponent(seasonId)}/sponsors/reorder`, {
+      method: 'PATCH',
+      body: JSON.stringify({ orderedIds })
+    });
+  },
+
+  removeRecapSeasonSponsor(seasonId, assignmentId) {
+    return request(`/admin/recap/seasons/${encodeURIComponent(seasonId)}/sponsors/${encodeURIComponent(assignmentId)}`, {
       method: 'DELETE'
     });
   },

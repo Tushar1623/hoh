@@ -2502,6 +2502,10 @@ button:disabled {
   border-bottom: 1px solid var(--glass-border);
 }
 
+.season-card-media.has-character {
+  background: radial-gradient(circle at 50% 82%, rgba(255, 138, 0, 0.24) 0%, rgba(255, 90, 0, 0.08) 42%, #070709 78%);
+}
+
 .season-card-img {
   width: 100%;
   height: 100%;
@@ -2509,7 +2513,15 @@ button:disabled {
   transition: transform 0.35s ease;
 }
 
-.season-card:hover .season-card-img {
+.season-card-img.is-character {
+  object-fit: contain;
+  object-position: bottom center;
+  transform-origin: bottom center;
+  filter: drop-shadow(0 12px 24px rgba(0, 0, 0, 0.75));
+}
+
+.season-card:hover .season-card-img,
+.season-card:hover .recap-mascot-stage {
   transform: scale(1.04);
 }
 
@@ -2534,6 +2546,7 @@ button:disabled {
   top: 10px;
   left: 10px;
   right: 10px;
+  z-index: 4;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -2640,6 +2653,10 @@ button:disabled {
   padding: clamp(22px, 4vw, 34px);
 }
 
+.season-banner-card.has-character {
+  padding-bottom: 0;
+}
+
 .season-banner-bg {
   position: absolute;
   inset: 0;
@@ -2657,10 +2674,842 @@ button:disabled {
   pointer-events: none;
 }
 
+.season-banner-card.has-character .season-banner-overlay {
+  background:
+    radial-gradient(circle at 84% 78%, rgba(255, 138, 0, 0.2) 0%, transparent 45%),
+    linear-gradient(90deg, rgba(0, 0, 0, 0.9) 0%, rgba(12, 12, 16, 0.68) 65%, rgba(8, 8, 12, 0.55) 100%);
+}
+
+.season-banner-inner {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 28px;
+}
+
 .season-banner-content {
   position: relative;
   z-index: 1;
   max-width: 780px;
+  flex: 1 1 auto;
+}
+
+.season-banner-card.has-character .season-banner-content {
+  padding-bottom: clamp(22px, 4vw, 34px);
+}
+
+.season-banner-character-wrap {
+  position: relative;
+  flex: 0 0 auto;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  align-self: flex-end;
+}
+
+.season-banner-character {
+  display: block;
+  width: clamp(160px, 18vw, 230px);
+  max-height: 270px;
+  height: auto;
+  object-fit: contain;
+  object-position: bottom center;
+  filter: drop-shadow(0 18px 28px rgba(0, 0, 0, 0.85)) drop-shadow(0 0 24px rgba(255, 138, 0, 0.16));
+  user-select: none;
+  pointer-events: none;
+}
+
+@media (max-width: 768px) {
+  .season-banner-card.has-character {
+    padding-bottom: 0;
+  }
+
+  .season-banner-inner {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 16px;
+  }
+
+  .season-banner-card.has-character .season-banner-content {
+    padding-bottom: 0;
+  }
+
+  .season-banner-character-wrap {
+    width: 100%;
+    align-self: center;
+  }
+
+  .season-banner-character {
+    width: clamp(150px, 45vw, 200px);
+    max-height: 220px;
+  }
+}
+
+/* Mascot Wave & "HI!" Animation */
+.recap-mascot-stage {
+  position: relative;
+  aspect-ratio: 290 / 322;
+  overflow: visible;
+  user-select: none;
+  pointer-events: none;
+  transform-origin: bottom center;
+  transition: transform 0.35s ease;
+}
+
+.recap-mascot-stage.recap-mascot-card {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  translate: -50% 0;
+  height: calc(100% - 12px);
+  width: auto;
+  max-width: calc(100% - 20px);
+}
+
+.recap-mascot-stage.recap-mascot-banner {
+  width: clamp(160px, 18vw, 230px);
+  max-width: 100%;
+  height: auto;
+}
+
+.recap-mascot-rig {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-origin: bottom center;
+  filter: drop-shadow(0 16px 26px rgba(0, 0, 0, 0.84)) drop-shadow(0 0 22px rgba(255, 138, 0, 0.16));
+  animation: mascotBodyGroove 4.2s ease-in-out infinite;
+  will-change: transform;
+}
+
+.recap-mascot-stage.recap-mascot-banner .recap-mascot-rig {
+  filter: drop-shadow(0 18px 28px rgba(0, 0, 0, 0.88)) drop-shadow(0 0 26px rgba(255, 138, 0, 0.2));
+}
+
+.recap-mascot-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: contain;
+}
+
+.recap-mascot-upperarm {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform-origin: 34.48% 39.75%;
+  animation: mascotUpperArmWave 4.2s cubic-bezier(0.42, 0, 0.26, 1) infinite;
+  will-change: transform;
+}
+
+.recap-mascot-forearm {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform-origin: 32.41% 51.55%;
+  animation: mascotForearmWave 4.2s cubic-bezier(0.42, 0, 0.26, 1) infinite;
+  will-change: transform;
+}
+
+.recap-mascot-hi-bubble {
+  position: absolute;
+  top: 20%;
+  left: -34%;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #ff9914 0%, #ff6b00 100%);
+  color: #050507;
+  border: 1px solid rgba(255, 228, 184, 0.7);
+  box-shadow: 0 8px 20px rgba(255, 138, 0, 0.36), 0 4px 10px rgba(0, 0, 0, 0.65);
+  font-family: var(--font-display);
+  font-size: 13px;
+  line-height: 1;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+  transform-origin: bottom right;
+  animation: mascotHiBubble 4.2s cubic-bezier(0.34, 1.4, 0.4, 1) infinite;
+  will-change: transform, opacity;
+}
+
+.recap-mascot-stage.recap-mascot-banner .recap-mascot-hi-bubble {
+  top: 16%;
+  left: -28%;
+  padding: 7px 14px;
+  font-size: 16px;
+}
+
+@media (max-width: 768px) {
+  .recap-mascot-stage.recap-mascot-banner {
+    width: clamp(150px, 45vw, 200px);
+  }
+
+  .recap-mascot-stage.recap-mascot-banner .recap-mascot-hi-bubble {
+    top: 18%;
+    left: -24%;
+    padding: 6px 12px;
+    font-size: 14px;
+  }
+}
+
+.recap-mascot-hi-bubble::after {
+  content: '';
+  position: absolute;
+  right: 11px;
+  bottom: -4px;
+  width: 8px;
+  height: 8px;
+  background: #ff7708;
+  border-right: 1px solid rgba(255, 228, 184, 0.55);
+  border-bottom: 1px solid rgba(255, 228, 184, 0.55);
+  transform: rotate(45deg);
+}
+
+.recap-mascot-hi-emoji {
+  display: inline-block;
+  font-size: 12px;
+  transform-origin: 70% 70%;
+  animation: mascotEmojiWave 0.65s ease-in-out infinite alternate;
+}
+
+.recap-mascot-stage.recap-mascot-banner .recap-mascot-hi-emoji {
+  font-size: 15px;
+}
+
+@keyframes mascotUpperArmWave {
+  0%, 10%   { transform: rotate(0deg); }
+  20%       { transform: rotate(52deg); }
+  28%       { transform: rotate(62deg); }
+  37%       { transform: rotate(50deg); }
+  46%       { transform: rotate(62deg); }
+  55%       { transform: rotate(52deg); }
+  64%       { transform: rotate(58deg); }
+  76%, 100% { transform: rotate(0deg); }
+}
+
+@keyframes mascotForearmWave {
+  0%, 10%   { transform: rotate(0deg); }
+  20%       { transform: rotate(78deg); }
+  28%       { transform: rotate(106deg); }
+  37%       { transform: rotate(70deg); }
+  46%       { transform: rotate(108deg); }
+  55%       { transform: rotate(72deg); }
+  64%       { transform: rotate(100deg); }
+  76%, 100% { transform: rotate(0deg); }
+}
+
+@keyframes mascotBodyGroove {
+  0%, 10%   { transform: translateY(0) rotate(0deg); }
+  20%       { transform: translateY(-2.5px) rotate(1.4deg); }
+  37%       { transform: translateY(-3.5px) rotate(2deg); }
+  55%       { transform: translateY(-2px) rotate(1.2deg); }
+  66%       { transform: translateY(-2.5px) rotate(1.6deg); }
+  78%       { transform: translateY(0) rotate(0deg); }
+  88%       { transform: translateY(-1.5px) rotate(0deg); }
+  100%      { transform: translateY(0) rotate(0deg); }
+}
+
+@keyframes mascotHiBubble {
+  0%, 13% {
+    opacity: 0;
+    transform: translate(8px, 8px) scale(0.55) rotate(-8deg);
+  }
+  21% {
+    opacity: 1;
+    transform: translate(0, -3px) scale(1.08) rotate(-3deg);
+  }
+  28% {
+    opacity: 1;
+    transform: translate(0, 0) scale(1) rotate(2deg);
+  }
+  38% {
+    opacity: 1;
+    transform: translate(-1px, -3px) scale(1.03) rotate(-3deg);
+  }
+  48% {
+    opacity: 1;
+    transform: translate(1px, 0) scale(1) rotate(2deg);
+  }
+  62% {
+    opacity: 1;
+    transform: translate(0, -2px) scale(1.02) rotate(-2deg);
+  }
+  72%, 100% {
+    opacity: 0;
+    transform: translate(4px, 6px) scale(0.75) rotate(-6deg);
+  }
+}
+
+@keyframes mascotEmojiWave {
+  0%   { transform: rotate(-12deg); }
+  100% { transform: rotate(18deg); }
+}
+
+.recap-mascot-stage.is-float .recap-mascot-layer,
+.recap-mascot-stage.is-media .recap-mascot-layer {
+  animation: mascotStageFloat 3.8s ease-in-out infinite;
+  will-change: transform;
+}
+
+.recap-mascot-video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: bottom center;
+  border-radius: var(--radius);
+}
+
+.season-card-media.has-character::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 50% 80%, rgba(255, 138, 0, 0.22), transparent 62%);
+  opacity: 0;
+  transition: opacity 0.35s ease;
+  pointer-events: none;
+}
+
+.season-winner-card:hover .season-card-media.has-character::after {
+  opacity: 1;
+}
+
+@keyframes mascotStageFloat {
+  0%, 100% { transform: translateY(0); }
+  50%      { transform: translateY(-5px); }
+}
+
+@keyframes seasonCardEnter {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Recap Landing Page Grid & Winner Cards */
+.recap-landing-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(305px, 1fr));
+  gap: 24px;
+}
+
+.season-winner-card {
+  animation: seasonCardEnter 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.season-winner-card:hover {
+  transform: translateY(-5px);
+  border-color: var(--orange);
+  box-shadow: 0 22px 48px rgba(0, 0, 0, 0.72), 0 0 28px rgba(255, 138, 0, 0.2), var(--glass-highlight);
+}
+
+.season-winner-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  align-self: flex-start;
+  padding: 4px 10px;
+  margin-bottom: 10px;
+  border-radius: 999px;
+  background: rgba(255, 138, 0, 0.14);
+  border: 1px solid rgba(255, 138, 0, 0.36);
+  color: var(--orange);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.season-winner-tag .material-symbols-outlined {
+  font-size: 14px;
+}
+
+.season-card-metrics {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+/* Dedicated Season Detail Page */
+.season-back-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 18px;
+}
+
+.season-back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--glass-border);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #FFF;
+  transition: all var(--transition);
+}
+
+.season-back-link:hover {
+  border-color: var(--orange);
+  color: var(--orange);
+  background: rgba(255, 138, 0, 0.1);
+}
+
+.season-back-link .material-symbols-outlined {
+  font-size: 16px;
+}
+
+.season-hero-intro {
+  margin-bottom: 28px;
+}
+
+.season-hero-winner-box {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 16px;
+  margin: 12px 0 14px;
+  border-radius: var(--radius);
+  background: rgba(255, 138, 0, 0.1);
+  border: 1px solid rgba(255, 138, 0, 0.34);
+}
+
+.season-winner-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: var(--orange);
+}
+
+.season-winner-label .material-symbols-outlined {
+  font-size: 15px;
+}
+
+.season-hero-winner-name {
+  font-family: var(--font-display);
+  font-size: clamp(22px, 3vw, 30px);
+  letter-spacing: 0.03em;
+  color: #FFF;
+  line-height: 1.1;
+}
+
+.season-winner-bio {
+  color: #d4d4d8;
+  font-size: 14px;
+  line-height: 1.65;
+  margin-top: 8px;
+  max-width: 660px;
+}
+
+.season-featured-section {
+  margin-bottom: 42px;
+  scroll-margin-top: 90px;
+}
+
+.featured-video-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #ff9914, #ff6b00);
+  color: #050507;
+}
+
+.featured-video-badge .material-symbols-outlined {
+  font-size: 14px;
+}
+
+.featured-mini-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(255, 138, 0, 0.92);
+  color: #050507;
+}
+
+.featured-mini-badge .material-symbols-outlined {
+  font-size: 12px;
+}
+
+/* Section Headers */
+.season-section-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 22px;
+}
+
+.season-section-title {
+  font-family: var(--font-display);
+  font-size: clamp(26px, 4vw, 38px);
+  letter-spacing: 0.03em;
+  color: #FFF;
+  line-height: 1.05;
+}
+
+.season-section-count {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--gray);
+  text-transform: uppercase;
+}
+
+/* Complete Season Playlist Grid (Section C) */
+.season-moments-section {
+  margin-bottom: 48px;
+}
+
+.season-moments-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 20px;
+}
+
+.moment-card {
+  background: var(--glass-bg);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  cursor: pointer;
+  transition: transform var(--transition), border-color var(--transition), box-shadow var(--transition);
+}
+
+.moment-card:hover {
+  transform: translateY(-4px);
+  border-color: rgba(255, 255, 255, 0.24);
+}
+
+.moment-card.active {
+  border-color: var(--orange);
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.65), 0 0 24px rgba(255, 138, 0, 0.22), var(--glass-highlight);
+}
+
+.moment-card-thumb {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: #101014;
+  overflow: hidden;
+  border-bottom: 1px solid var(--glass-border);
+}
+
+.moment-card-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.35s ease;
+}
+
+.moment-card:hover .moment-card-thumb img {
+  transform: scale(1.04);
+}
+
+.moment-thumb-badges {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  right: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.moment-card-body {
+  padding: 16px 18px 18px;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+
+.moment-card-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 22px;
+  margin-bottom: 8px;
+}
+
+.moment-card-title {
+  font-family: var(--font-display);
+  font-size: 20px;
+  letter-spacing: 0.02em;
+  color: #FFF;
+  line-height: 1.2;
+  margin-bottom: 8px;
+}
+
+.moment-card-desc {
+  font-size: 13px;
+  color: var(--gray);
+  line-height: 1.5;
+  margin-bottom: 16px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.moment-card-footer {
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+/* Season Sponsors (Section D) */
+.season-sponsors-section {
+  margin-bottom: 24px;
+}
+
+.season-sponsor-card {
+  cursor: pointer;
+}
+
+.season-sponsor-tier-pill {
+  display: inline-block;
+  align-self: flex-start;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 3px 9px;
+  margin-bottom: 8px;
+  border-radius: 999px;
+  background: rgba(255, 138, 0, 0.14);
+  border: 1px solid rgba(255, 138, 0, 0.35);
+  color: var(--orange);
+}
+
+.sponsor-explore-btn {
+  background: transparent;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  align-self: flex-start;
+}
+
+/* Sponsor Profile Modal */
+.sponsor-profile-modal {
+  position: relative;
+  width: 100%;
+  max-width: 580px;
+  max-height: 90vh;
+  overflow-y: auto;
+  padding: 28px;
+  border-radius: var(--radius-lg);
+  background: rgba(12, 12, 16, 0.94);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  border: 1px solid var(--glass-border);
+  box-shadow: 0 28px 64px rgba(0, 0, 0, 0.85), 0 0 36px rgba(255, 138, 0, 0.12);
+}
+
+.sponsor-modal-close {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #FFF;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all var(--transition);
+}
+
+.sponsor-modal-close:hover {
+  border-color: var(--orange);
+  color: var(--orange);
+  background: rgba(255, 138, 0, 0.12);
+}
+
+.sponsor-modal-top {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding-right: 36px;
+  margin-bottom: 20px;
+}
+
+.sponsor-modal-logo-box {
+  width: 84px;
+  height: 84px;
+  flex-shrink: 0;
+  border-radius: var(--radius);
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px;
+  overflow: hidden;
+}
+
+.sponsor-modal-pills {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+
+.sponsor-modal-name {
+  font-family: var(--font-display);
+  font-size: clamp(24px, 4vw, 32px);
+  letter-spacing: 0.03em;
+  color: #FFF;
+  line-height: 1.05;
+}
+
+.sponsor-modal-body {
+  margin-bottom: 20px;
+}
+
+.sponsor-modal-desc {
+  font-size: 14px;
+  color: #d4d4d8;
+  line-height: 1.65;
+  white-space: pre-line;
+}
+
+.sponsor-modal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.sponsor-modal-socials {
+  padding-top: 18px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.sponsor-socials-label {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--gray);
+  margin-bottom: 12px;
+}
+
+.sponsor-socials-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.sponsor-social-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 14px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #FFF;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  transition: all var(--transition);
+}
+
+.sponsor-social-pill:hover {
+  border-color: var(--orange);
+  color: var(--orange);
+  background: rgba(255, 138, 0, 0.12);
+  transform: translateY(-2px);
+}
+
+@media (max-width: 640px) {
+  .recap-landing-grid,
+  .season-moments-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .sponsor-modal-top {
+    flex-direction: column;
+    align-items: flex-start;
+    padding-right: 0;
+  }
+
+  .sponsor-profile-modal {
+    padding: 22px 18px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .recap-mascot-rig,
+  .recap-mascot-upperarm,
+  .recap-mascot-forearm,
+  .recap-mascot-hi-bubble,
+  .recap-mascot-hi-emoji {
+    animation: none;
+  }
+
+  .recap-mascot-upperarm {
+    transform: rotate(58deg);
+  }
+
+  .recap-mascot-forearm {
+    transform: rotate(96deg);
+  }
+
+  .recap-mascot-hi-bubble {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 .season-banner-meta {
@@ -3211,8 +4060,61 @@ button:disabled {
   .admin-topbar,
   .stat-card,
   .admin-card,
+  .moment-card,
+  .sponsor-profile-modal,
   .admin-modal-card {
     background: #121216;
+  }
+}
+
+/* Admin Recap Winner & Season Sponsors Form Sections */
+.admin-form-section {
+  padding: 16px;
+  margin: 4px 0 16px;
+  border-radius: var(--radius);
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.admin-form-section-title {
+  font-family: var(--font-display);
+  font-size: 16px;
+  letter-spacing: 0.06em;
+  color: var(--orange);
+  text-transform: uppercase;
+  margin-bottom: 12px;
+}
+
+.admin-assign-sponsor-box {
+  padding: 18px;
+  margin-bottom: 22px;
+  border-radius: var(--radius);
+  background: rgba(255, 138, 0, 0.05);
+  border: 1px solid rgba(255, 138, 0, 0.22);
+}
+
+.admin-assign-sponsor-grid {
+  display: grid;
+  grid-template-columns: 1.5fr 1fr 0.7fr auto;
+  gap: 12px;
+  align-items: end;
+}
+
+.featured-star-active {
+  color: var(--orange) !important;
+  border-color: rgba(255, 138, 0, 0.45) !important;
+  background: rgba(255, 138, 0, 0.14) !important;
+}
+
+@media (max-width: 900px) {
+  .admin-assign-sponsor-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media (max-width: 560px) {
+  .admin-assign-sponsor-grid {
+    grid-template-columns: 1fr;
   }
 }
 

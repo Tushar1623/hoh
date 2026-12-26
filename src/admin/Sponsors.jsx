@@ -2,6 +2,14 @@ import React, { useState, useEffect } from 'react';
 import { api } from '../services/api.js';
 import { useEscapeKey } from '../hooks/useEscapeKey.js';
 
+function countSocialLinks(sponsor) {
+  const s = sponsor?.socialLinks || {};
+  const primary = ['instagram', 'facebook', 'linkedin', 'youtube', 'twitter']
+    .filter((k) => Boolean(String(s[k] || '').trim())).length;
+  const extra = Array.isArray(s.other) ? s.other.filter((u) => Boolean(String(u || '').trim())).length : 0;
+  return primary + extra;
+}
+
 export const Sponsors = () => {
   const [sponsors, setSponsors] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -9,7 +17,7 @@ export const Sponsors = () => {
   const [saving, setSaving] = useState(false);
   const [saveMsg, setSaveMsg] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
-  const [logoInputMode, setLogoInputMode] = useState('upload'); // 'upload' or 'url'
+  const [logoInputMode, setLogoInputMode] = useState('upload');
 
   useEscapeKey(Boolean(editingSponsor), () => setEditingSponsor(null));
 
@@ -39,7 +47,16 @@ export const Sponsors = () => {
       name: '',
       logo: '',
       website: '',
-      description: '',
+      shortDescription: '',
+      fullDescription: '',
+      socialLinks: {
+        instagram: '',
+        facebook: '',
+        linkedin: '',
+        youtube: '',
+        twitter: '',
+        other: []
+      },
       isActive: true,
       sortOrder: nextSortOrder
     });
@@ -48,12 +65,23 @@ export const Sponsors = () => {
   };
 
   const handleEdit = (sponsor) => {
+    const shortDesc = sponsor.shortDescription || sponsor.description || '';
+    const fullDesc = sponsor.fullDescription || sponsor.description || '';
     setEditingSponsor({
       id: sponsor.id || sponsor._id,
       name: sponsor.name || '',
       logo: sponsor.logo || '',
       website: sponsor.website || '',
-      description: sponsor.description || '',
+      shortDescription: shortDesc,
+      fullDescription: fullDesc === shortDesc ? (sponsor.fullDescription || '') : fullDesc,
+      socialLinks: {
+        instagram: sponsor.socialLinks?.instagram || '',
+        facebook: sponsor.socialLinks?.facebook || '',
+        linkedin: sponsor.socialLinks?.linkedin || '',
+        youtube: sponsor.socialLinks?.youtube || '',
+        twitter: sponsor.socialLinks?.twitter || '',
+        other: Array.isArray(sponsor.socialLinks?.other) ? [...sponsor.socialLinks.other] : []
+      },
       isActive: sponsor.isActive !== false,
       sortOrder: sponsor.sortOrder ?? 0
     });
@@ -62,11 +90,11 @@ export const Sponsors = () => {
   };
 
   const handleDelete = async (id, name) => {
-    if (!window.confirm(`Are you sure you want to delete the sponsor "${name}"?`)) return;
+    if (!window.confirm(`Are you sure you want to delete "${name}" from the master sponsor directory? This will also remove them from all seasons.`)) return;
     try {
       await api.deleteSponsor(id);
       setSponsors((prev) => prev.filter((s) => (s.id || s._id) !== id));
-      if (editingSponsor && (editingSponsor.id === id)) setEditingSponsor(null);
+      if (editingSponsor && editingSponsor.id === id) setEditingSponsor(null);
       setSaveMsg(`Sponsor "${name}" deleted successfully.`);
       setTimeout(() => setSaveMsg(null), 3000);
     } catch (err) {
@@ -80,9 +108,9 @@ export const Sponsors = () => {
     try {
       const updated = await api.updateSponsor(id, { isActive: nextActive });
       setSponsors((prev) =>
-        prev.map((s) => ((s.id || s._id) === id ? { ...s, isActive: updated.isActive } : s))
+        prev.map((s) => ((s.id || s._id) === id ? updated : s))
       );
-      setSaveMsg(`Sponsor "${sponsor.name}" ${nextActive ? 'activated' : 'deactivated'}.`);
+      setSaveMsg(`Sponsor "${sponsor.name}" ${nextActive ? 'published' : 'set to draft/hidden'}.`);
       setTimeout(() => setSaveMsg(null), 3000);
     } catch (err) {
       alert('Failed to update status: ' + err.message);
@@ -113,6 +141,50 @@ export const Sponsors = () => {
     reader.readAsDataURL(file);
   };
 
+  const updateSocialField = (field, value) => {
+    setEditingSponsor((prev) => ({
+      ...prev,
+      socialLinks: {
+        ...prev.socialLinks,
+        [field]: value
+      }
+    }));
+  };
+
+  const addOtherSocialUrl = () => {
+    setEditingSponsor((prev) => ({
+      ...prev,
+      socialLinks: {
+        ...prev.socialLinks,
+        other: [...(prev.socialLinks.other || []), '']
+      }
+    }));
+  };
+
+  const updateOtherSocialUrl = (index, value) => {
+    setEditingSponsor((prev) => {
+      const next = [...(prev.socialLinks.other || [])];
+      next[index] = value;
+      return {
+        ...prev,
+        socialLinks: {
+          ...prev.socialLinks,
+          other: next
+        }
+      };
+    });
+  };
+
+  const removeOtherSocialUrl = (index) => {
+    setEditingSponsor((prev) => ({
+      ...prev,
+      socialLinks: {
+        ...prev.socialLinks,
+        other: (prev.socialLinks.other || []).filter((_, i) => i !== index)
+      }
+    }));
+  };
+
   const handleSave = async (e) => {
     e.preventDefault();
     if (!editingSponsor.name.trim()) {
@@ -122,12 +194,27 @@ export const Sponsors = () => {
 
     try {
       setSaving(true);
+      const shortDesc = editingSponsor.shortDescription.trim();
+      const fullDesc = editingSponsor.fullDescription.trim();
+      const sLinks = editingSponsor.socialLinks || {};
+
       const payload = {
         name: editingSponsor.name.trim(),
         logo: editingSponsor.logo.trim(),
         website: editingSponsor.website.trim(),
-        description: editingSponsor.description.trim(),
+        shortDescription: shortDesc,
+        description: shortDesc,
+        fullDescription: fullDesc,
+        socialLinks: {
+          instagram: (sLinks.instagram || '').trim(),
+          facebook: (sLinks.facebook || '').trim(),
+          linkedin: (sLinks.linkedin || '').trim(),
+          youtube: (sLinks.youtube || '').trim(),
+          twitter: (sLinks.twitter || '').trim(),
+          other: (sLinks.other || []).map((u) => u.trim()).filter(Boolean)
+        },
         isActive: Boolean(editingSponsor.isActive),
+        status: editingSponsor.isActive ? 'published' : 'draft',
         sortOrder: Number(editingSponsor.sortOrder) || 0
       };
 
@@ -158,6 +245,7 @@ export const Sponsors = () => {
       if (!q) return true;
       return (
         s.name?.toLowerCase().includes(q) ||
+        s.shortDescription?.toLowerCase().includes(q) ||
         s.description?.toLowerCase().includes(q) ||
         s.website?.toLowerCase().includes(q)
       );
@@ -172,7 +260,7 @@ export const Sponsors = () => {
         <div>
           <h1 className="admin-page-title">Sponsor Management</h1>
           <p className="admin-page-desc">
-            Manage brand partners, logos, websites, display order, and public visibility.
+            Manage master brand profiles, logos, descriptions, official websites, and social media links used across /sponsors and individual Recap seasons.
           </p>
         </div>
         <button type="button" className="btn btn-primary" onClick={handleCreateNew}>
@@ -196,12 +284,12 @@ export const Sponsors = () => {
           <span className="stat-sub">Configured in database</span>
         </div>
         <div className="stat-card">
-          <span className="stat-label">ACTIVE / VISIBLE</span>
+          <span className="stat-label">PUBLISHED / ACTIVE</span>
           <span className="stat-val stat-success">{activeCount}</span>
-          <span className="stat-sub">Shown on /sponsors page</span>
+          <span className="stat-sub">Visible on public pages</span>
         </div>
         <div className="stat-card">
-          <span className="stat-label">INACTIVE / HIDDEN</span>
+          <span className="stat-label">DRAFT / HIDDEN</span>
           <span className="stat-val stat-warning">{sponsors.length - activeCount}</span>
           <span className="stat-sub">Hidden from public</span>
         </div>
@@ -213,7 +301,7 @@ export const Sponsors = () => {
           <span className="material-symbols-outlined">search</span>
           <input
             type="text"
-            placeholder="Search sponsors by brand name or description..."
+            placeholder="Search sponsors by brand name, tagline, or website..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
           />
@@ -229,7 +317,7 @@ export const Sponsors = () => {
         )}
       </div>
 
-      {/* Sponsors Table / List */}
+      {/* Sponsors Table */}
       <div className="admin-card">
         {loading ? (
           <div className="text-center" style={{ padding: '32px 0' }}>
@@ -249,7 +337,7 @@ export const Sponsors = () => {
             <p style={{ color: 'var(--gray)', marginBottom: '20px', fontSize: '14px' }}>
               {searchQuery
                 ? 'Try a different search keyword.'
-                : 'Add brand partners and sponsors to display them on the public sponsors page.'}
+                : 'Add brand partners and assign them to any House of Humour season.'}
             </p>
             {!searchQuery && (
               <button type="button" className="btn btn-primary btn-sm" onClick={handleCreateNew}>
@@ -265,14 +353,17 @@ export const Sponsors = () => {
                   <th style={{ width: '70px' }}>Order</th>
                   <th style={{ width: '80px' }}>Logo</th>
                   <th>Brand Name</th>
-                  <th>Website</th>
-                  <th>Visibility</th>
+                  <th>Links</th>
+                  <th>Status</th>
                   <th style={{ textAlign: 'right' }}>Actions</th>
                 </tr>
               </thead>
               <tbody>
                 {filteredSponsors.map((sponsor) => {
                   const id = sponsor.id || sponsor._id;
+                  const socialCount = countSocialLinks(sponsor);
+                  const desc = sponsor.shortDescription || sponsor.description || '';
+
                   return (
                     <tr key={id}>
                       <td>
@@ -302,37 +393,42 @@ export const Sponsors = () => {
                       </td>
                       <td>
                         <div style={{ fontWeight: 600, color: '#FFF' }}>{sponsor.name}</div>
-                        {sponsor.description && (
+                        {desc && (
                           <div
                             style={{
                               fontSize: '12px',
                               color: 'var(--gray)',
-                              maxWidth: '360px',
+                              maxWidth: '340px',
                               overflow: 'hidden',
                               textOverflow: 'ellipsis',
                               whiteSpace: 'nowrap'
                             }}
                           >
-                            {sponsor.description}
+                            {desc}
                           </div>
                         )}
                       </td>
                       <td>
-                        {sponsor.website ? (
-                          <a
-                            href={sponsor.website.startsWith('http') ? sponsor.website : `https://${sponsor.website}`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="video-link-tag"
-                          >
-                            <span>{sponsor.website.replace(/^https?:\/\//, '')}</span>
-                            <span className="material-symbols-outlined" style={{ fontSize: '14px' }}>
-                              open_in_new
-                            </span>
-                          </a>
-                        ) : (
-                          <span style={{ color: 'var(--gray)', fontSize: '12px' }}>—</span>
-                        )}
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                          {sponsor.website ? (
+                            <a
+                              href={sponsor.website.startsWith('http') ? sponsor.website : `https://${sponsor.website}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="video-link-tag"
+                            >
+                              <span>{sponsor.website.replace(/^https?:\/\//, '')}</span>
+                              <span className="material-symbols-outlined" style={{ fontSize: '14px' }}>
+                                open_in_new
+                              </span>
+                            </a>
+                          ) : (
+                            <span style={{ color: 'var(--gray)', fontSize: '12px' }}>No website</span>
+                          )}
+                          <span style={{ fontSize: '11px', color: 'var(--gray)' }}>
+                            {socialCount} social {socialCount === 1 ? 'link' : 'links'}
+                          </span>
+                        </div>
                       </td>
                       <td>
                         <button
@@ -340,9 +436,9 @@ export const Sponsors = () => {
                           className={`status-pill ${sponsor.isActive ? 'pill-approved' : 'pill-completed'}`}
                           style={{ cursor: 'pointer', border: 'none' }}
                           onClick={() => handleToggleActive(sponsor)}
-                          title="Click to toggle active state"
+                          title="Click to publish/unpublish"
                         >
-                          {sponsor.isActive ? 'ACTIVE' : 'INACTIVE'}
+                          {sponsor.isActive ? 'PUBLISHED' : 'DRAFT'}
                         </button>
                       </td>
                       <td style={{ textAlign: 'right' }}>
@@ -351,7 +447,7 @@ export const Sponsors = () => {
                             type="button"
                             className="btn-icon"
                             onClick={() => handleToggleActive(sponsor)}
-                            title={sponsor.isActive ? 'Deactivate sponsor' : 'Activate sponsor'}
+                            title={sponsor.isActive ? 'Set to Draft' : 'Publish sponsor'}
                             aria-label="Toggle status"
                           >
                             <span className="material-symbols-outlined">
@@ -392,7 +488,7 @@ export const Sponsors = () => {
         <div className="admin-modal-backdrop" onClick={() => setEditingSponsor(null)}>
           <div className="admin-modal-card" onClick={(e) => e.stopPropagation()}>
             <div className="admin-modal-header">
-              <h2>{editingSponsor.id ? 'Edit Sponsor' : 'Add New Sponsor'}</h2>
+              <h2>{editingSponsor.id ? 'Edit Sponsor Profile' : 'Add New Sponsor'}</h2>
               <button
                 type="button"
                 className="btn-icon"
@@ -404,7 +500,6 @@ export const Sponsors = () => {
             </div>
 
             <form onSubmit={handleSave} className="admin-form">
-              {/* Brand Name */}
               <div className="form-group">
                 <label>
                   Sponsor / Brand Name <span className="req">*</span>
@@ -446,14 +541,7 @@ export const Sponsors = () => {
                       type="file"
                       accept="image/*"
                       onChange={handleLogoFileUpload}
-                      style={{
-                        padding: '8px',
-                        background: 'var(--surface-2)',
-                        border: '1px dashed var(--border)',
-                        borderRadius: 'var(--radius)',
-                        width: '100%',
-                        color: 'var(--gray)'
-                      }}
+                      className="admin-file-input"
                     />
                     <small style={{ color: 'var(--gray)', fontSize: '11px', display: 'block', marginTop: '4px' }}>
                       PNG, JPG, SVG, WebP up to 5MB. Transparent PNG recommended.
@@ -468,7 +556,6 @@ export const Sponsors = () => {
                   />
                 )}
 
-                {/* Logo Preview */}
                 {editingSponsor.logo && (
                   <div className="admin-logo-preview-box">
                     <img
@@ -487,20 +574,20 @@ export const Sponsors = () => {
                 )}
               </div>
 
-              {/* Website & Display Order */}
+              {/* Website & Sort Order */}
               <div className="form-row">
                 <div className="form-group">
-                  <label>Sponsor Website URL</label>
+                  <label>Official Website URL</label>
                   <input
                     type="text"
-                    placeholder="e.g. https://brand.com"
+                    placeholder="https://brand.com"
                     value={editingSponsor.website}
                     onChange={(e) => setEditingSponsor({ ...editingSponsor, website: e.target.value })}
                   />
                 </div>
 
                 <div className="form-group">
-                  <label>Display Order (sortOrder)</label>
+                  <label>Global Sort Order</label>
                   <input
                     type="number"
                     min="0"
@@ -508,24 +595,121 @@ export const Sponsors = () => {
                     value={editingSponsor.sortOrder}
                     onChange={(e) => setEditingSponsor({ ...editingSponsor, sortOrder: e.target.value })}
                   />
-                  <small style={{ color: 'var(--gray)', fontSize: '11px', display: 'block', marginTop: '4px' }}>
-                    Lower numbers appear first (0, 1, 2...).
-                  </small>
                 </div>
               </div>
 
-              {/* Description */}
               <div className="form-group">
-                <label>Description (Optional)</label>
-                <textarea
-                  rows="3"
-                  placeholder="Brief tagline or collaboration description (e.g. Official Beverage Partner)"
-                  value={editingSponsor.description}
-                  onChange={(e) => setEditingSponsor({ ...editingSponsor, description: e.target.value })}
+                <label>Short Description (Shown on Sponsor Cards)</label>
+                <input
+                  type="text"
+                  placeholder="e.g. Official Beverage Partner for House of Humour"
+                  value={editingSponsor.shortDescription}
+                  onChange={(e) => setEditingSponsor({ ...editingSponsor, shortDescription: e.target.value })}
                 />
               </div>
 
-              {/* Active Switch */}
+              <div className="form-group">
+                <label>Full Description (Shown in Sponsor Profile Modal)</label>
+                <textarea
+                  rows="3"
+                  placeholder="Complete brand story, partnership highlights, and audience engagement..."
+                  value={editingSponsor.fullDescription}
+                  onChange={(e) => setEditingSponsor({ ...editingSponsor, fullDescription: e.target.value })}
+                />
+              </div>
+
+              {/* Social Links Section */}
+              <div className="admin-form-section">
+                <h3 className="admin-form-section-title">Social Media Profiles (Optional)</h3>
+                <p className="field-hint" style={{ marginBottom: '12px' }}>
+                  Only filled links will appear on the public sponsor profile modal.
+                </p>
+
+                <div className="form-row">
+                  <div className="form-group">
+                    <label>Instagram URL</label>
+                    <input
+                      type="url"
+                      placeholder="https://instagram.com/brand"
+                      value={editingSponsor.socialLinks.instagram}
+                      onChange={(e) => updateSocialField('instagram', e.target.value)}
+                    />
+                  </div>
+                  <div className="form-group">
+                    <label>Facebook URL</label>
+                    <input
+                      type="url"
+                      placeholder="https://facebook.com/brand"
+                      value={editingSponsor.socialLinks.facebook}
+                      onChange={(e) => updateSocialField('facebook', e.target.value)}
+                    />
+                  </div>
+                </div>
+
+                <div className="form-row">
+                  <div className="form-group">
+                    <label>LinkedIn URL</label>
+                    <input
+                      type="url"
+                      placeholder="https://linkedin.com/company/brand"
+                      value={editingSponsor.socialLinks.linkedin}
+                      onChange={(e) => updateSocialField('linkedin', e.target.value)}
+                    />
+                  </div>
+                  <div className="form-group">
+                    <label>YouTube URL</label>
+                    <input
+                      type="url"
+                      placeholder="https://youtube.com/@brand"
+                      value={editingSponsor.socialLinks.youtube}
+                      onChange={(e) => updateSocialField('youtube', e.target.value)}
+                    />
+                  </div>
+                </div>
+
+                <div className="form-group">
+                  <label>Twitter / X URL</label>
+                  <input
+                    type="url"
+                    placeholder="https://x.com/brand"
+                    value={editingSponsor.socialLinks.twitter}
+                    onChange={(e) => updateSocialField('twitter', e.target.value)}
+                  />
+                </div>
+
+                <div className="form-group">
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
+                    <label style={{ margin: 0 }}>Other Social Media URLs</label>
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-xs"
+                      onClick={addOtherSocialUrl}
+                    >
+                      + Add URL
+                    </button>
+                  </div>
+                  {(editingSponsor.socialLinks.other || []).map((otherUrl, idx) => (
+                    <div key={idx} style={{ display: 'flex', gap: '8px', marginBottom: '8px' }}>
+                      <input
+                        type="url"
+                        placeholder="https://threads.net/@brand"
+                        value={otherUrl}
+                        onChange={(e) => updateOtherSocialUrl(idx, e.target.value)}
+                        style={{ flex: 1 }}
+                      />
+                      <button
+                        type="button"
+                        className="btn-icon text-danger"
+                        onClick={() => removeOtherSocialUrl(idx)}
+                        title="Remove link"
+                      >
+                        <span className="material-symbols-outlined">delete</span>
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
               <div className="form-group">
                 <label style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer' }}>
                   <input
@@ -537,7 +721,7 @@ export const Sponsors = () => {
                     style={{ width: '18px', height: '18px', accentColor: 'var(--orange)' }}
                   />
                   <span style={{ fontSize: '14px', color: '#FFF' }}>
-                    Active (display publicly on /sponsors page)
+                    Published (visible on /sponsors and assigned Recap seasons)
                   </span>
                 </label>
               </div>

@@ -3,6 +3,7 @@
  */
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const DANGEROUS_PROTOCOL_RE = /^\s*(javascript|vbscript|file):/i;
 
 export function isValidEmail(email) {
   if (!email || typeof email !== 'string') return false;
@@ -30,6 +31,49 @@ export function isValidUrl(urlStr) {
     return parsed.protocol === 'http:' || parsed.protocol === 'https:';
   } catch {
     return false;
+  }
+}
+
+export function slugifyText(value, fallback = '') {
+  const base = String(value || '').trim() || String(fallback || '').trim();
+  return base
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
+/**
+ * Validates external URLs or local asset/media paths.
+ * Rejects unsafe scripting protocols; returns { value, error }.
+ */
+export function sanitizeMediaOrUrl(rawValue, { allowRelative = true, allowData = true, label = 'URL' } = {}) {
+  const trimmed = String(rawValue ?? '').trim();
+  if (!trimmed) return { value: '', error: null };
+
+  if (DANGEROUS_PROTOCOL_RE.test(trimmed)) {
+    return { value: '', error: `${label} uses an unsupported protocol.` };
+  }
+
+  if (trimmed.startsWith('data:')) {
+    if (!allowData || !/^data:(image|video)\//i.test(trimmed)) {
+      return { value: '', error: `${label} must be an image or video data URL.` };
+    }
+    return { value: trimmed, error: null };
+  }
+
+  if (allowRelative && trimmed.startsWith('/')) {
+    return { value: trimmed, error: null };
+  }
+
+  const candidate = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+  try {
+    const parsed = new URL(candidate);
+    if (!['http:', 'https:'].includes(parsed.protocol) || !parsed.hostname) {
+      return { value: '', error: `${label} is not a valid web URL.` };
+    }
+    return { value: /^https?:\/\//i.test(trimmed) ? trimmed : candidate, error: null };
+  } catch {
+    return { value: '', error: `${label} is not a valid web URL.` };
   }
 }
 
@@ -74,7 +118,6 @@ export function validateApplicationInput(body = {}) {
   }
 
   if (instagram && !isValidUrl(instagram) && !instagram.startsWith('@')) {
-    // allow @handle or full URL
     if (instagram.length < 2) {
       errors.push('Please provide a valid Instagram handle or URL');
     }

@@ -40,6 +40,38 @@ const recapSeasonSchema = new mongoose.Schema({
     default: '',
     trim: true
   },
+  characterImage: {
+    type: String,
+    default: '',
+    trim: true
+  },
+  winner: {
+    name: {
+      type: String,
+      default: '',
+      trim: true
+    },
+    characterImage: {
+      type: String,
+      default: '',
+      trim: true
+    },
+    animatedAsset: {
+      type: String,
+      default: '',
+      trim: true
+    },
+    bio: {
+      type: String,
+      default: '',
+      trim: true
+    }
+  },
+  featuredVideoId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'RecapVideo',
+    default: null
+  },
   youtubePlaylistId: {
     type: String,
     default: '',

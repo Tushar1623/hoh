@@ -1,9 +1,11 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { Link } from 'react-router-dom';
 import { api } from '../services/api.js';
 import { useEscapeKey } from '../hooks/useEscapeKey.js';
 import { getYouTubeId, getYouTubePlaylistId, getYouTubeThumbnail } from '../utils/youtube.js';
 
 const VIDEO_CATEGORIES = ['Performance', 'Crowd Work', 'Highlights', 'Finals', 'Backstage', 'Promo'];
+const SPONSOR_TIER_PRESETS = ['Title Sponsor', 'Presented By', 'Co-Sponsor', 'Associate Partner', 'Official Partner', 'Partner'];
 
 function slugifySeason(value) {
   return String(value || '')
@@ -13,21 +15,41 @@ function slugifySeason(value) {
     .replace(/^-+|-+$/g, '');
 }
 
+function isVideoAsset(url) {
+  if (!url) return false;
+  return url.startsWith('data:video/') || /\.(mp4|webm|mov|m4v)(\?.*)?$/i.test(url.trim());
+}
+
 /**
- * Reusable image input supporting either external URL or 5MB local file upload.
+ * Reusable media input supporting external URLs or 5MB local uploads (images, GIF/WebP, MP4/WebM).
  */
-function MediaInput({ label, value, onChange, placeholder, fallbackPreview = '' }) {
+function MediaInput({
+  label,
+  value,
+  onChange,
+  placeholder,
+  fallbackPreview = '',
+  accept = 'image/*',
+  hint = ''
+}) {
   const [mode, setMode] = useState(() => (value?.startsWith('data:') ? 'upload' : 'url'));
+  const acceptsVideo = accept.includes('video');
 
   const handleFileChange = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (!file.type.startsWith('image/')) {
-      alert('Please select an image file (PNG, JPG, WebP, SVG).');
+    const validType = acceptsVideo
+      ? (file.type.startsWith('image/') || file.type.startsWith('video/'))
+      : file.type.startsWith('image/');
+
+    if (!validType) {
+      alert(acceptsVideo
+        ? 'Please select an image/GIF/WebP or MP4/WebM video file.'
+        : 'Please select an image file (PNG, JPG, WebP, SVG, GIF).');
       return;
     }
     if (file.size > 5 * 1024 * 1024) {
-      alert('Image file size exceeds 5MB. Please choose a smaller image.');
+      alert('File size exceeds 5MB. For larger assets, use an external URL.');
       return;
     }
 
@@ -48,7 +70,7 @@ function MediaInput({ label, value, onChange, placeholder, fallbackPreview = '' 
             className={`btn btn-xs ${mode === 'url' ? 'btn-primary' : 'btn-secondary'}`}
             onClick={() => setMode('url')}
           >
-            Image URL
+            Asset URL
           </button>
           <button
             type="button"
@@ -63,27 +85,41 @@ function MediaInput({ label, value, onChange, placeholder, fallbackPreview = '' 
       {mode === 'upload' ? (
         <input
           type="file"
-          accept="image/*"
+          accept={accept}
           onChange={handleFileChange}
           className="admin-file-input"
         />
       ) : (
         <input
-          type="url"
+          type="text"
           placeholder={placeholder}
           value={value || ''}
           onChange={(e) => onChange(e.target.value)}
         />
       )}
 
+      {hint && <span className="field-hint">{hint}</span>}
+
       {previewSrc && (
         <div className="admin-logo-preview-box">
-          <img
-            src={previewSrc}
-            alt={`${label} preview`}
-            className="admin-logo-preview-img"
-            style={{ borderRadius: '6px' }}
-          />
+          {isVideoAsset(previewSrc) ? (
+            <video
+              src={previewSrc}
+              autoPlay
+              loop
+              muted
+              playsInline
+              className="admin-logo-preview-img"
+              style={{ borderRadius: '6px' }}
+            />
+          ) : (
+            <img
+              src={previewSrc}
+              alt={`${label} preview`}
+              className="admin-logo-preview-img"
+              style={{ borderRadius: '6px' }}
+            />
+          )}
           {value && (
             <button
               type="button"
@@ -100,7 +136,7 @@ function MediaInput({ label, value, onChange, placeholder, fallbackPreview = '' 
 }
 
 export const Recaps = () => {
-  const [activeTab, setActiveTab] = useState('seasons'); // 'seasons' | 'videos'
+  const [activeTab, setActiveTab] = useState('seasons'); // 'seasons' | 'videos' | 'sponsors'
   const [seasons, setSeasons] = useState([]);
   const [seasonsLoading, setSeasonsLoading] = useState(true);
 
@@ -108,7 +144,16 @@ export const Recaps = () => {
   const [videos, setVideos] = useState([]);
   const [videosLoading, setVideosLoading] = useState(false);
 
+  const [masterSponsors, setMasterSponsors] = useState([]);
+  const [seasonSponsors, setSeasonSponsors] = useState([]);
+  const [sponsorsLoading, setSponsorsLoading] = useState(false);
+  const [assignSponsorId, setAssignSponsorId] = useState('');
+  const [assignTier, setAssignTier] = useState('Official Partner');
+  const [assignStatus, setAssignStatus] = useState('published');
+  const [assigningSponsor, setAssigningSponsor] = useState(false);
+
   const [editingSeason, setEditingSeason] = useState(null);
+  const [editingSeasonVideos, setEditingSeasonVideos] = useState([]);
   const [slugTouched, setSlugTouched] = useState(false);
   const [editingVideo, setEditingVideo] = useState(null);
   const [draggedVideoId, setDraggedVideoId] = useState(null);
@@ -127,8 +172,24 @@ export const Recaps = () => {
   }
 
   useEffect(() => {
-    loadSeasons();
+    loadInitialData();
   }, []);
+
+  async function loadInitialData(preferredSeasonId = null) {
+    await Promise.all([
+      loadSeasons(preferredSeasonId),
+      loadMasterSponsors()
+    ]);
+  }
+
+  async function loadMasterSponsors() {
+    try {
+      const data = await api.getAdminSponsors();
+      setMasterSponsors(Array.isArray(data) ? data : []);
+    } catch (err) {
+      console.error('Failed to load master sponsors:', err);
+    }
+  }
 
   async function loadSeasons(preferredId = null) {
     try {
@@ -151,9 +212,11 @@ export const Recaps = () => {
   useEffect(() => {
     if (!selectedSeasonId) {
       setVideos([]);
+      setSeasonSponsors([]);
       return;
     }
     loadSeasonVideos(selectedSeasonId);
+    loadSeasonSponsors(selectedSeasonId);
   }, [selectedSeasonId]);
 
   async function loadSeasonVideos(seasonId) {
@@ -166,6 +229,19 @@ export const Recaps = () => {
       setVideos([]);
     } finally {
       setVideosLoading(false);
+    }
+  }
+
+  async function loadSeasonSponsors(seasonId) {
+    try {
+      setSponsorsLoading(true);
+      const data = await api.getAdminRecapSeasonSponsors(seasonId);
+      setSeasonSponsors(Array.isArray(data) ? data : []);
+    } catch (err) {
+      console.error('Failed to load season sponsors:', err);
+      setSeasonSponsors([]);
+    } finally {
+      setSponsorsLoading(false);
     }
   }
 
@@ -184,6 +260,7 @@ export const Recaps = () => {
       : 1;
 
     setSlugTouched(false);
+    setEditingSeasonVideos([]);
     setEditingSeason({
       id: '',
       seasonNumber: nextNum,
@@ -191,29 +268,47 @@ export const Recaps = () => {
       slug: `season-${nextNum}`,
       description: '',
       year: new Date().getFullYear(),
+      winnerName: '',
+      winnerCharacterImage: '',
+      winnerAnimatedAsset: '',
+      winnerBio: '',
       coverImage: '',
       bannerImage: '',
       youtubePlaylistId: '',
+      featuredVideoId: '',
       status: 'published',
       displayOrder: nextOrder
     });
   };
 
-  const handleEditSeason = (season) => {
+  const handleEditSeason = async (season) => {
+    const sid = season.id || season._id;
     setSlugTouched(true);
     setEditingSeason({
-      id: season.id || season._id,
+      id: sid,
       seasonNumber: season.seasonNumber ?? 1,
       title: season.title || '',
       slug: season.slug || '',
       description: season.description || '',
       year: season.year ?? '',
+      winnerName: season.winner?.name || '',
+      winnerCharacterImage: season.winner?.characterImage || season.characterImage || '',
+      winnerAnimatedAsset: season.winner?.animatedAsset || '',
+      winnerBio: season.winner?.bio || '',
       coverImage: season.coverImage || '',
       bannerImage: season.bannerImage || '',
       youtubePlaylistId: season.youtubePlaylistId || '',
+      featuredVideoId: season.featuredVideoId || '',
       status: season.status || 'published',
       displayOrder: season.displayOrder ?? 0
     });
+
+    try {
+      const seasonVids = await api.getAdminRecapSeasonVideos(sid);
+      setEditingSeasonVideos(Array.isArray(seasonVids) ? seasonVids : []);
+    } catch {
+      setEditingSeasonVideos([]);
+    }
   };
 
   const handleSaveSeason = async (e) => {
@@ -227,15 +322,24 @@ export const Recaps = () => {
 
     try {
       setSaving(true);
+      const charImg = (editingSeason.winnerCharacterImage || '').trim();
       const payload = {
         seasonNumber: Number(editingSeason.seasonNumber),
         title: editingSeason.title.trim(),
         slug: editingSeason.slug.trim() || `season-${editingSeason.seasonNumber}`,
         description: editingSeason.description.trim(),
         year: editingSeason.year === '' ? null : Number(editingSeason.year),
-        coverImage: editingSeason.coverImage.trim(),
-        bannerImage: editingSeason.bannerImage.trim(),
-        youtubePlaylistId: editingSeason.youtubePlaylistId.trim(),
+        winner: {
+          name: (editingSeason.winnerName || '').trim(),
+          characterImage: charImg,
+          animatedAsset: (editingSeason.winnerAnimatedAsset || '').trim(),
+          bio: (editingSeason.winnerBio || '').trim()
+        },
+        characterImage: charImg,
+        coverImage: (editingSeason.coverImage || '').trim() || charImg,
+        bannerImage: (editingSeason.bannerImage || '').trim(),
+        youtubePlaylistId: (editingSeason.youtubePlaylistId || '').trim(),
+        featuredVideoId: editingSeason.featuredVideoId || null,
         status: editingSeason.status,
         displayOrder: Number(editingSeason.displayOrder) || 0
       };
@@ -249,8 +353,12 @@ export const Recaps = () => {
         showNotice(`Season "${saved.title}" created.`);
       }
 
+      const savedId = saved.id || saved._id;
       setEditingSeason(null);
-      await loadSeasons(saved.id || saved._id);
+      await loadSeasons(savedId);
+      if (savedId === selectedSeasonId) {
+        await loadSeasonVideos(savedId);
+      }
     } catch (err) {
       alert('Failed to save season: ' + err.message);
     } finally {
@@ -276,7 +384,7 @@ export const Recaps = () => {
 
     if (count > 0) {
       const confirmed = window.confirm(
-        `"${season.title}" has ${count} video(s). Delete the season AND all ${count} video(s) inside it?`
+        `"${season.title}" has ${count} video(s). Delete the season, detach its sponsors, and permanently remove all ${count} video(s)?`
       );
       if (!confirmed) return;
       try {
@@ -289,7 +397,7 @@ export const Recaps = () => {
       return;
     }
 
-    if (!window.confirm(`Delete season "${season.title}"?`)) return;
+    if (!window.confirm(`Delete season "${season.title}"? (Linked master sponsor records will remain intact.)`)) return;
     try {
       await api.deleteRecapSeason(id);
       showNotice(`Deleted season "${season.title}".`);
@@ -302,6 +410,11 @@ export const Recaps = () => {
   const openPlaylistForSeason = (season) => {
     setSelectedSeasonId(season.id || season._id);
     setActiveTab('videos');
+  };
+
+  const openSponsorsForSeason = (season) => {
+    setSelectedSeasonId(season.id || season._id);
+    setActiveTab('sponsors');
   };
 
   /* ---------------- Video Handlers ---------------- */
@@ -320,13 +433,18 @@ export const Recaps = () => {
       thumbnail: '',
       duration: '',
       category: 'Performance',
+      isFeatured: videos.length === 0,
       status: 'published'
     });
   };
 
   const handleEditVideo = (video) => {
+    const vid = video.id || video._id;
+    const currentlyFeatured = Boolean(
+      video.isFeatured || (selectedSeason?.featuredVideoId && selectedSeason.featuredVideoId === vid)
+    );
     setEditingVideo({
-      id: video.id || video._id,
+      id: vid,
       episodeNumber: video.episodeNumber ?? 1,
       title: video.title || '',
       description: video.description || '',
@@ -334,6 +452,7 @@ export const Recaps = () => {
       thumbnail: video.thumbnail || '',
       duration: video.duration || '',
       category: video.category || 'Performance',
+      isFeatured: currentlyFeatured,
       status: video.status || 'published'
     });
   };
@@ -358,25 +477,42 @@ export const Recaps = () => {
         thumbnail: editingVideo.thumbnail.trim(),
         duration: editingVideo.duration.trim(),
         category: editingVideo.category.trim() || 'Performance',
+        isFeatured: Boolean(editingVideo.isFeatured),
         status: editingVideo.status
       };
 
       if (editingVideo.id) {
-        const updated = await api.updateRecapVideo(editingVideo.id, payload);
-        setVideos((prev) => prev.map((v) => ((v.id || v._id) === editingVideo.id ? updated : v)));
-        showNotice(`Updated "${updated.title}".`);
+        await api.updateRecapVideo(editingVideo.id, payload);
+        showNotice(`Updated "${payload.title}".`);
       } else {
         const created = await api.createRecapVideo(selectedSeasonId, payload);
-        setVideos((prev) => [...prev, created]);
         showNotice(`Added Episode ${created.episodeNumber}: "${created.title}".`);
       }
 
       setEditingVideo(null);
-      await loadSeasons(selectedSeasonId);
+      await Promise.all([loadSeasonVideos(selectedSeasonId), loadSeasons(selectedSeasonId)]);
     } catch (err) {
       alert('Failed to save video: ' + err.message);
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleToggleFeaturedVideo = async (video) => {
+    const vid = video.id || video._id;
+    const isCurrentlyFeatured = Boolean(
+      video.isFeatured || (selectedSeason?.featuredVideoId && selectedSeason.featuredVideoId === vid)
+    );
+    try {
+      await api.updateRecapVideo(vid, { isFeatured: !isCurrentlyFeatured });
+      await Promise.all([loadSeasonVideos(selectedSeasonId), loadSeasons(selectedSeasonId)]);
+      showNotice(
+        !isCurrentlyFeatured
+          ? `"${video.title}" is now the Main Featured Video for ${selectedSeason?.title}.`
+          : `Removed "${video.title}" as Featured Video.`
+      );
+    } catch (err) {
+      alert('Failed to update featured video: ' + err.message);
     }
   };
 
@@ -444,6 +580,83 @@ export const Recaps = () => {
     commitReorder(nextList);
   };
 
+  /* ---------------- Season-Sponsor Assignment Handlers ---------------- */
+  const assignedSponsorIds = useMemo(
+    () => new Set(seasonSponsors.map((item) => item.sponsorId)),
+    [seasonSponsors]
+  );
+
+  const handleAssignSponsor = async (e) => {
+    e.preventDefault();
+    if (!selectedSeasonId) return;
+    if (!assignSponsorId) return alert('Please select a sponsor to assign.');
+
+    try {
+      setAssigningSponsor(true);
+      const updated = await api.assignRecapSeasonSponsor(selectedSeasonId, {
+        sponsorId: assignSponsorId,
+        sponsorTier: assignTier.trim() || 'Partner',
+        status: assignStatus
+      });
+      setSeasonSponsors(Array.isArray(updated) ? updated : []);
+      setAssignSponsorId('');
+      await loadSeasons(selectedSeasonId);
+      showNotice(`Assigned sponsor to ${selectedSeason?.title}.`);
+    } catch (err) {
+      alert('Failed to assign sponsor: ' + err.message);
+    } finally {
+      setAssigningSponsor(false);
+    }
+  };
+
+  const handleUpdateSponsorAssignment = async (assignmentId, updates, feedback) => {
+    try {
+      const updated = await api.updateRecapSeasonSponsor(selectedSeasonId, assignmentId, updates);
+      setSeasonSponsors(Array.isArray(updated) ? updated : []);
+      await loadSeasons(selectedSeasonId);
+      if (feedback) showNotice(feedback);
+    } catch (err) {
+      alert('Failed to update sponsor assignment: ' + err.message);
+    }
+  };
+
+  const handleMoveSponsor = async (index, direction) => {
+    const targetIdx = index + direction;
+    if (targetIdx < 0 || targetIdx >= seasonSponsors.length) return;
+    const nextList = [...seasonSponsors];
+    const [moved] = nextList.splice(index, 1);
+    nextList.splice(targetIdx, 0, moved);
+    setSeasonSponsors(nextList);
+    try {
+      const orderedIds = nextList.map((s) => s.assignmentId);
+      const saved = await api.reorderRecapSeasonSponsors(selectedSeasonId, orderedIds);
+      setSeasonSponsors(Array.isArray(saved) ? saved : nextList);
+      showNotice('Season sponsor order updated.');
+    } catch (err) {
+      await loadSeasonSponsors(selectedSeasonId);
+      alert('Failed to reorder sponsors: ' + err.message);
+    }
+  };
+
+  const handleRemoveSponsorFromSeason = async (sponsorRow) => {
+    if (
+      !window.confirm(
+        `Remove "${sponsorRow.name}" from ${selectedSeason?.title}?\n\nThis only unlinks the sponsor from this season; their master profile and other season links remain untouched.`
+      )
+    ) {
+      return;
+    }
+
+    try {
+      await api.removeRecapSeasonSponsor(selectedSeasonId, sponsorRow.assignmentId);
+      setSeasonSponsors((prev) => prev.filter((s) => s.assignmentId !== sponsorRow.assignmentId));
+      await loadSeasons(selectedSeasonId);
+      showNotice(`Removed "${sponsorRow.name}" from ${selectedSeason?.title}.`);
+    } catch (err) {
+      alert('Failed to remove sponsor from season: ' + err.message);
+    }
+  };
+
   const publishedSeasons = seasons.filter((s) => s.status === 'published').length;
   const totalEpisodes = seasons.reduce((acc, s) => acc + (s.videoCount || 0), 0);
   const extractedPlaylistId = editingSeason ? getYouTubePlaylistId(editingSeason.youtubePlaylistId) : null;
@@ -453,9 +666,9 @@ export const Recaps = () => {
     <div className="admin-page">
       <div className="admin-page-header">
         <div>
-          <h1 className="admin-page-title">Recap &amp; Season Playlist CMS</h1>
+          <h1 className="admin-page-title">Recap Archive, Winners &amp; Sponsors CMS</h1>
           <p className="admin-page-desc">
-            Manage House of Humour seasons and YouTube video playlists displayed on /recap.
+            Manage HOH seasons, winner animated artwork, featured videos, playlists, and season-specific sponsors.
           </p>
         </div>
 
@@ -473,6 +686,13 @@ export const Recaps = () => {
             onClick={() => setActiveTab('videos')}
           >
             MANAGE VIDEOS ({totalEpisodes})
+          </button>
+          <button
+            type="button"
+            className={`btn btn-sm ${activeTab === 'sponsors' ? 'btn-primary' : 'btn-secondary'}`}
+            onClick={() => setActiveTab('sponsors')}
+          >
+            SEASON SPONSORS ({seasonSponsors.length})
           </button>
         </div>
       </div>
@@ -492,14 +712,16 @@ export const Recaps = () => {
           <span className="stat-sub">{publishedSeasons} Published</span>
         </div>
         <div className="stat-card">
-          <span className="stat-label">DRAFT SEASONS</span>
-          <span className="stat-val stat-warning">{seasons.length - publishedSeasons}</span>
-          <span className="stat-sub">Hidden from public</span>
-        </div>
-        <div className="stat-card">
           <span className="stat-label">TOTAL EPISODES</span>
           <span className="stat-val stat-success">{totalEpisodes}</span>
           <span className="stat-sub">Across all seasons</span>
+        </div>
+        <div className="stat-card">
+          <span className="stat-label">MASTER SPONSORS</span>
+          <span className="stat-val">{masterSponsors.length}</span>
+          <span className="stat-sub">
+            <Link to="/admin/sponsors" style={{ color: 'var(--orange)' }}>Edit Master Directory &rarr;</Link>
+          </span>
         </div>
       </div>
 
@@ -508,9 +730,9 @@ export const Recaps = () => {
         <div className="admin-card">
           <div className="admin-sub-toolbar">
             <div>
-              <h2 className="card-section-title" style={{ marginBottom: '4px' }}>Seasons</h2>
+              <h2 className="card-section-title" style={{ marginBottom: '4px' }}>Seasons &amp; Winners</h2>
               <p className="text-muted" style={{ fontSize: '13px' }}>
-                Create seasons and click "Playlist" on any season to add and order episodes.
+                Configure season details, winner animated character artwork, and jump to each season&apos;s videos or partners.
               </p>
             </div>
             <button type="button" className="btn btn-primary btn-sm" onClick={handleAddSeason}>
@@ -528,7 +750,7 @@ export const Recaps = () => {
               </span>
               <h3 style={{ color: '#FFF', marginBottom: '6px' }}>No seasons created yet</h3>
               <p className="text-muted" style={{ fontSize: '14px', marginBottom: '18px' }}>
-                Start by creating Season 1, then add YouTube videos to its playlist.
+                Start by creating Season 1, uploading winner character artwork, and adding playlist videos.
               </p>
               <button type="button" className="btn btn-primary btn-sm" onClick={handleAddSeason}>
                 + Create First Season
@@ -540,10 +762,11 @@ export const Recaps = () => {
                 <thead>
                   <tr>
                     <th>Order</th>
-                    <th>Cover</th>
-                    <th>Season &amp; Slug</th>
+                    <th>Winner Art</th>
+                    <th>Season &amp; Winner</th>
                     <th>Year</th>
-                    <th>Playlist</th>
+                    <th>Videos</th>
+                    <th>Sponsors</th>
                     <th>Status</th>
                     <th style={{ textAlign: 'right' }}>Actions</th>
                   </tr>
@@ -551,13 +774,19 @@ export const Recaps = () => {
                 <tbody>
                   {seasons.map((season) => {
                     const id = season.id || season._id;
+                    const thumb = season.winner?.characterImage || season.characterImage || season.coverImage;
                     return (
                       <tr key={id}>
                         <td><span className="sort-order-pill">#{season.displayOrder ?? 0}</span></td>
                         <td>
                           <div className="admin-logo-thumb-box" style={{ width: '58px' }}>
-                            {season.coverImage ? (
-                              <img src={season.coverImage} alt={season.title} className="admin-logo-thumb" style={{ objectFit: 'cover', width: '100%', height: '100%' }} />
+                            {thumb ? (
+                              <img
+                                src={thumb}
+                                alt={season.title}
+                                className="admin-logo-thumb"
+                                style={{ objectFit: 'contain', width: '100%', height: '100%' }}
+                              />
                             ) : (
                               <span className="admin-logo-fb">S{season.seasonNumber}</span>
                             )}
@@ -565,6 +794,11 @@ export const Recaps = () => {
                         </td>
                         <td>
                           <div style={{ fontWeight: 600, color: '#FFF' }}>{season.title}</div>
+                          {season.winner?.name && (
+                            <div style={{ fontSize: '12px', color: 'var(--orange)', fontWeight: 600 }}>
+                              Winner: {season.winner.name}
+                            </div>
+                          )}
                           <div style={{ fontSize: '12px', color: 'var(--gray)', fontFamily: 'var(--font-mono)' }}>
                             Season {season.seasonNumber} • /recap/{season.slug}
                           </div>
@@ -578,6 +812,16 @@ export const Recaps = () => {
                           >
                             <span className="material-symbols-outlined" style={{ fontSize: '14px' }}>playlist_play</span>
                             <span>{season.videoCount || 0} Videos</span>
+                          </button>
+                        </td>
+                        <td>
+                          <button
+                            type="button"
+                            className="btn btn-secondary btn-xs"
+                            onClick={() => openSponsorsForSeason(season)}
+                          >
+                            <span className="material-symbols-outlined" style={{ fontSize: '14px' }}>handshake</span>
+                            <span>{season.sponsorCount || 0} Partners</span>
                           </button>
                         </td>
                         <td>
@@ -678,7 +922,7 @@ export const Recaps = () => {
               </span>
               <h3 style={{ color: '#FFF', marginBottom: '6px' }}>No videos in {selectedSeason.title}</h3>
               <p className="text-muted" style={{ fontSize: '14px', marginBottom: '18px' }}>
-                Add individual YouTube episodes or performances to build this season's playlist.
+                Add YouTube episodes or sets and choose one as the season&apos;s Main Featured Video.
               </p>
               <button type="button" className="btn btn-primary btn-sm" onClick={handleAddVideo}>
                 + Add First Episode
@@ -687,11 +931,14 @@ export const Recaps = () => {
           ) : (
             <div className="admin-playlist-list">
               <p className="text-muted" style={{ fontSize: '12px', marginBottom: '12px' }}>
-                Drag and drop rows or use the arrow buttons to reorder the playlist.
+                Drag and drop rows to reorder the playlist. Click the star icon to set one Main Featured Video for this season.
               </p>
               {videos.map((video, index) => {
                 const vid = video.id || video._id;
                 const thumb = video.thumbnail || getYouTubeThumbnail(video.youtubeVideoId);
+                const isFeatured = Boolean(
+                  video.isFeatured || (selectedSeason?.featuredVideoId && selectedSeason.featuredVideoId === vid)
+                );
 
                 return (
                   <div
@@ -715,6 +962,7 @@ export const Recaps = () => {
                     <div className="admin-playlist-info">
                       <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                         <span className="episode-pill">EP {video.episodeNumber}</span>
+                        {isFeatured && <span className="featured-mini-badge">FEATURED</span>}
                         {video.category && <span className="category-pill">{video.category}</span>}
                         {video.duration && <span className="duration-pill">{video.duration}</span>}
                       </div>
@@ -731,6 +979,15 @@ export const Recaps = () => {
                     </div>
 
                     <div className="admin-playlist-actions">
+                      <button
+                        type="button"
+                        className={`btn-icon ${isFeatured ? 'featured-star-active' : ''}`}
+                        onClick={() => handleToggleFeaturedVideo(video)}
+                        title={isFeatured ? 'Main Featured Video (click to unset)' : 'Set as Main Featured Video'}
+                      >
+                        <span className="material-symbols-outlined">star</span>
+                      </button>
+
                       <button
                         type="button"
                         className={`status-pill ${video.status === 'published' ? 'pill-approved' : 'pill-completed'}`}
@@ -784,12 +1041,227 @@ export const Recaps = () => {
         </div>
       )}
 
+      {/* TAB 3: ASSIGN SPONSORS TO SEASON */}
+      {activeTab === 'sponsors' && (
+        <div className="admin-card">
+          <div className="admin-sub-toolbar">
+            <div className="form-group" style={{ minWidth: '260px', flex: '1', maxWidth: '420px' }}>
+              <label htmlFor="admin-sponsor-season-select">Select Season</label>
+              <select
+                id="admin-sponsor-season-select"
+                value={selectedSeasonId}
+                onChange={(e) => setSelectedSeasonId(e.target.value)}
+              >
+                {seasons.length === 0 ? (
+                  <option value="">No seasons available</option>
+                ) : (
+                  seasons.map((s) => (
+                    <option key={s.id || s._id} value={s.id || s._id}>
+                      Season {s.seasonNumber}: {s.title} ({s.status})
+                    </option>
+                  ))
+                )}
+              </select>
+            </div>
+
+            <Link to="/admin/sponsors" className="btn btn-secondary btn-sm">
+              <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>add_business</span>
+              <span>MANAGE MASTER SPONSORS</span>
+            </Link>
+          </div>
+
+          {!selectedSeason ? (
+            <div className="text-center" style={{ padding: '36px 16px' }}>
+              <p className="text-muted">Create a season first in the Manage Seasons tab.</p>
+            </div>
+          ) : (
+            <>
+              {/* Assignment Form */}
+              <form onSubmit={handleAssignSponsor} className="admin-assign-sponsor-box">
+                <h3 className="admin-form-section-title" style={{ marginBottom: '12px' }}>
+                  ASSIGN SPONSORS TO {selectedSeason.title.toUpperCase()}
+                </h3>
+                <div className="admin-assign-sponsor-grid">
+                  <div className="form-group" style={{ marginBottom: 0 }}>
+                    <label>Select Sponsor</label>
+                    <select
+                      value={assignSponsorId}
+                      onChange={(e) => setAssignSponsorId(e.target.value)}
+                    >
+                      <option value="">-- Choose a brand partner --</option>
+                      {masterSponsors.map((sp) => {
+                        const spId = sp.id || sp._id;
+                        const alreadyLinked = assignedSponsorIds.has(spId);
+                        return (
+                          <option key={spId} value={spId} disabled={alreadyLinked}>
+                            {sp.name} {sp.isActive === false ? '(Draft)' : ''} {alreadyLinked ? '— Already assigned' : ''}
+                          </option>
+                        );
+                      })}
+                    </select>
+                  </div>
+
+                  <div className="form-group" style={{ marginBottom: 0 }}>
+                    <label>Sponsor Tier / Role</label>
+                    <input
+                      type="text"
+                      list="hoh-tier-presets"
+                      value={assignTier}
+                      onChange={(e) => setAssignTier(e.target.value)}
+                      placeholder="e.g. Title Sponsor"
+                    />
+                    <datalist id="hoh-tier-presets">
+                      {SPONSOR_TIER_PRESETS.map((tier) => (
+                        <option key={tier} value={tier} />
+                      ))}
+                    </datalist>
+                  </div>
+
+                  <div className="form-group" style={{ marginBottom: 0 }}>
+                    <label>Visibility</label>
+                    <select value={assignStatus} onChange={(e) => setAssignStatus(e.target.value)}>
+                      <option value="published">Published</option>
+                      <option value="draft">Draft</option>
+                    </select>
+                  </div>
+
+                  <button
+                    type="submit"
+                    className="btn btn-primary btn-sm"
+                    disabled={assigningSponsor || !assignSponsorId}
+                    style={{ alignSelf: 'end', height: '42px' }}
+                  >
+                    {assigningSponsor ? 'Assigning...' : '+ ASSIGN TO SEASON'}
+                  </button>
+                </div>
+              </form>
+
+              {sponsorsLoading ? (
+                <div className="text-center" style={{ padding: '32px 0' }}><p>Loading assigned sponsors...</p></div>
+              ) : seasonSponsors.length === 0 ? (
+                <div className="text-center" style={{ padding: '36px 16px' }}>
+                  <span className="material-symbols-outlined" style={{ fontSize: '44px', color: 'var(--gray)', marginBottom: '10px' }}>
+                    handshake
+                  </span>
+                  <h3 style={{ color: '#FFF', marginBottom: '6px' }}>No sponsors assigned to {selectedSeason.title}</h3>
+                  <p className="text-muted" style={{ fontSize: '14px' }}>
+                    Select a partner above to link them exclusively to this season without affecting other seasons.
+                  </p>
+                </div>
+              ) : (
+                <div className="admin-playlist-list">
+                  <p className="text-muted" style={{ fontSize: '12px', marginBottom: '12px' }}>
+                    Removing a sponsor here only removes it from {selectedSeason.title} — master records remain available for all other seasons.
+                  </p>
+                  {seasonSponsors.map((spRow, index) => (
+                    <div key={spRow.assignmentId} className="admin-playlist-row">
+                      <div className="admin-playlist-drag">
+                        <span className="sort-order-pill">#{index + 1}</span>
+                      </div>
+
+                      <div className="admin-logo-thumb-box" style={{ width: '58px', height: '44px', flexShrink: 0 }}>
+                        {spRow.logo ? (
+                          <img src={spRow.logo} alt={spRow.name} className="admin-logo-thumb" />
+                        ) : (
+                          <span className="admin-logo-fb">{spRow.name.slice(0, 2).toUpperCase()}</span>
+                        )}
+                      </div>
+
+                      <div className="admin-playlist-info">
+                        <strong style={{ color: '#FFF', fontSize: '15px' }}>{spRow.name}</strong>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginTop: '4px' }}>
+                          <input
+                            type="text"
+                            aria-label={`Tier for ${spRow.name}`}
+                            value={spRow.sponsorTier || ''}
+                            onChange={(e) => {
+                              const nextTier = e.target.value;
+                              setSeasonSponsors((prev) =>
+                                prev.map((row) =>
+                                  row.assignmentId === spRow.assignmentId ? { ...row, sponsorTier: nextTier } : row
+                                )
+                              );
+                            }}
+                            onBlur={(e) =>
+                              handleUpdateSponsorAssignment(
+                                spRow.assignmentId,
+                                { sponsorTier: e.target.value.trim() || 'Partner' },
+                                `Updated tier for "${spRow.name}".`
+                              )
+                            }
+                            style={{
+                              width: '165px',
+                              padding: '4px 8px',
+                              fontSize: '12px',
+                              borderRadius: '6px'
+                            }}
+                            placeholder="Sponsor Tier"
+                          />
+                          {spRow.isActive === false && (
+                            <span className="status-pill pill-completed">MASTER DRAFT</span>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="admin-playlist-actions">
+                        <button
+                          type="button"
+                          className={`status-pill ${spRow.assignmentStatus === 'published' ? 'pill-approved' : 'pill-completed'}`}
+                          style={{ cursor: 'pointer', border: 'none' }}
+                          onClick={() =>
+                            handleUpdateSponsorAssignment(
+                              spRow.assignmentId,
+                              { status: spRow.assignmentStatus === 'published' ? 'draft' : 'published' },
+                              `"${spRow.name}" updated for this season.`
+                            )
+                          }
+                          title="Toggle published/draft for this season"
+                        >
+                          {spRow.assignmentStatus === 'published' ? 'PUBLISHED' : 'DRAFT'}
+                        </button>
+
+                        <button
+                          type="button"
+                          className="btn-icon"
+                          onClick={() => handleMoveSponsor(index, -1)}
+                          disabled={index === 0}
+                          title="Move up"
+                        >
+                          <span className="material-symbols-outlined">arrow_upward</span>
+                        </button>
+                        <button
+                          type="button"
+                          className="btn-icon"
+                          onClick={() => handleMoveSponsor(index, 1)}
+                          disabled={index === seasonSponsors.length - 1}
+                          title="Move down"
+                        >
+                          <span className="material-symbols-outlined">arrow_downward</span>
+                        </button>
+                        <button
+                          type="button"
+                          className="btn-icon danger"
+                          onClick={() => handleRemoveSponsorFromSeason(spRow)}
+                          title="Remove sponsor from this season"
+                        >
+                          <span className="material-symbols-outlined">link_off</span>
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </>
+          )}
+        </div>
+      )}
+
       {/* SEASON ADD / EDIT MODAL */}
       {editingSeason && (
         <div className="admin-modal-backdrop" onClick={() => setEditingSeason(null)}>
           <div className="admin-modal-card" onClick={(e) => e.stopPropagation()}>
             <div className="admin-modal-header">
-              <h2>{editingSeason.id ? 'Edit Season' : 'Create New Season'}</h2>
+              <h2>{editingSeason.id ? 'Edit Season & Winner' : 'Create New Season'}</h2>
               <button type="button" className="btn-icon" onClick={() => setEditingSeason(null)} aria-label="Close">
                 <span className="material-symbols-outlined">close</span>
               </button>
@@ -815,7 +1287,7 @@ export const Recaps = () => {
                   />
                 </div>
                 <div className="form-group">
-                  <label>Year (Optional)</label>
+                  <label>Season Year (Optional)</label>
                   <input
                     type="number"
                     min="1900"
@@ -864,6 +1336,75 @@ export const Recaps = () => {
                 </div>
               </div>
 
+              {/* Winner Character & Legacy */}
+              <div className="admin-form-section">
+                <h3 className="admin-form-section-title">Season Winner &amp; Animated Artwork</h3>
+
+                <div className="form-group">
+                  <label>Winner Name (Optional)</label>
+                  <input
+                    type="text"
+                    placeholder="Leave blank if no winner set yet"
+                    value={editingSeason.winnerName}
+                    onChange={(e) => setEditingSeason({ ...editingSeason, winnerName: e.target.value })}
+                  />
+                </div>
+
+                <MediaInput
+                  label="Winner Character Artwork (Transparent PNG Recommended)"
+                  value={editingSeason.winnerCharacterImage}
+                  onChange={(val) => setEditingSeason({ ...editingSeason, winnerCharacterImage: val })}
+                  placeholder="/season-1-character.png or https://..."
+                  hint="Fallback static artwork when no separate animated asset is uploaded."
+                />
+
+                <MediaInput
+                  label="Winner Animated Artwork (Optional — Animated WebP, GIF, MP4/WebM)"
+                  value={editingSeason.winnerAnimatedAsset}
+                  onChange={(val) => setEditingSeason({ ...editingSeason, winnerAnimatedAsset: val })}
+                  placeholder="https://example.com/winner-wave.webp or .mp4"
+                  accept="image/*,video/mp4,video/webm"
+                  hint="Transparent animated WebP/GIF or muted loop video (.mp4/.webm)."
+                />
+
+                <div className="form-group" style={{ marginBottom: 0 }}>
+                  <label>Winner Biography / Legacy Highlight (Optional)</label>
+                  <textarea
+                    rows="2"
+                    placeholder="Champion highlights, comedic style, or milestone..."
+                    value={editingSeason.winnerBio}
+                    onChange={(e) => setEditingSeason({ ...editingSeason, winnerBio: e.target.value })}
+                  />
+                </div>
+              </div>
+
+              {editingSeason.id && (
+                <div className="form-group">
+                  <label>Main Featured Video (Optional Override)</label>
+                  <select
+                    value={editingSeason.featuredVideoId || ''}
+                    onChange={(e) => setEditingSeason({ ...editingSeason, featuredVideoId: e.target.value })}
+                  >
+                    <option value="">-- Auto-select first episode --</option>
+                    {editingSeasonVideos.map((vid) => (
+                      <option key={vid.id || vid._id} value={vid.id || vid._id}>
+                        EP {vid.episodeNumber}: {vid.title} ({vid.status})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
+              <div className="form-group">
+                <label>Season Description</label>
+                <textarea
+                  rows="3"
+                  placeholder="Story and highlights from this season..."
+                  value={editingSeason.description}
+                  onChange={(e) => setEditingSeason({ ...editingSeason, description: e.target.value })}
+                />
+              </div>
+
               <div className="form-group">
                 <label>YouTube Playlist URL or ID (Optional)</label>
                 <input
@@ -882,28 +1423,18 @@ export const Recaps = () => {
               </div>
 
               <MediaInput
-                label="Season Cover Image (Optional)"
+                label="Season Cover Override (Optional — defaults to Winner Artwork)"
                 value={editingSeason.coverImage}
                 onChange={(val) => setEditingSeason({ ...editingSeason, coverImage: val })}
                 placeholder="https://example.com/season-cover.jpg"
               />
 
               <MediaInput
-                label="Season Banner Image (Optional)"
+                label="Season Backdrop Banner Image (Optional)"
                 value={editingSeason.bannerImage}
                 onChange={(val) => setEditingSeason({ ...editingSeason, bannerImage: val })}
                 placeholder="https://example.com/season-banner.jpg"
               />
-
-              <div className="form-group">
-                <label>Description</label>
-                <textarea
-                  rows="3"
-                  placeholder="Highlights from this season..."
-                  value={editingSeason.description}
-                  onChange={(e) => setEditingSeason({ ...editingSeason, description: e.target.value })}
-                />
-              </div>
 
               <div className="form-group">
                 <label>Status</label>
@@ -986,7 +1517,7 @@ export const Recaps = () => {
                 <input
                   type="text"
                   required
-                  placeholder="e.g. Rahul Verma - Crowd Work Special"
+                  placeholder="e.g. Grand Finale Winning Set"
                   value={editingVideo.title}
                   onChange={(e) => setEditingVideo({ ...editingVideo, title: e.target.value })}
                 />
@@ -1014,6 +1545,23 @@ export const Recaps = () => {
                     <option value="draft">Draft (Hidden from public)</option>
                   </select>
                 </div>
+              </div>
+
+              <div className="form-group">
+                <label style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer' }}>
+                  <input
+                    type="checkbox"
+                    checked={Boolean(editingVideo.isFeatured)}
+                    onChange={(e) => setEditingVideo({ ...editingVideo, isFeatured: e.target.checked })}
+                    style={{ width: '18px', height: '18px', accentColor: 'var(--orange)' }}
+                  />
+                  <span style={{ fontSize: '14px', color: '#FFF' }}>
+                    Mark as this Season&apos;s Main Featured Video
+                  </span>
+                </label>
+                <span className="field-hint">
+                  Automatically replaces any previously featured video in this season.
+                </span>
               </div>
 
               <MediaInput

@@ -2,9 +2,12 @@ import { Router } from 'express';
 import mongoose from 'mongoose';
 import RecapSeason from '../models/RecapSeason.js';
 import RecapVideo from '../models/RecapVideo.js';
+import Sponsor from '../models/Sponsor.js';
+import SeasonSponsor from '../models/SeasonSponsor.js';
 import { requireAuth } from '../middleware/auth.js';
 import { requireDatabase } from '../middleware/database.js';
 import { extractYouTubeId, extractYouTubePlaylistId, getYouTubeThumbnail } from '../utils/youtube.js';
+import { sanitizeMediaOrUrl, slugifyText } from '../utils/validation.js';
 
 const VALID_STATUSES = ['published', 'draft'];
 
@@ -13,48 +16,184 @@ function isValidObjectId(id) {
 }
 
 function normalizeSlug(rawValue, fallbackSeasonNumber) {
-  const base = String(rawValue || '').trim() || (fallbackSeasonNumber ? `season-${fallbackSeasonNumber}` : '');
-  return base
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
+  return slugifyText(rawValue, fallbackSeasonNumber ? `season-${fallbackSeasonNumber}` : '');
 }
 
-async function attachVideoCounts(seasons, { publishedOnly = true } = {}) {
-  if (!seasons.length) return [];
-  const seasonIds = seasons.map((s) => s._id);
-  const match = { seasonId: { $in: seasonIds } };
+/**
+ * Enforces a single featured video per season and keeps RecapSeason.featuredVideoId in sync.
+ */
+async function syncSeasonFeaturedVideo(seasonId, targetVideoId = null) {
+  if (!isValidObjectId(seasonId)) return;
+
+  if (targetVideoId && isValidObjectId(targetVideoId)) {
+    await RecapVideo.updateMany(
+      { seasonId, _id: { $ne: targetVideoId }, isFeatured: true },
+      { $set: { isFeatured: false } }
+    );
+    await RecapVideo.findOneAndUpdate(
+      { _id: targetVideoId, seasonId },
+      { $set: { isFeatured: true } }
+    );
+    await RecapSeason.findByIdAndUpdate(
+      seasonId,
+      { $set: { featuredVideoId: targetVideoId } }
+    );
+  } else {
+    await RecapVideo.updateMany(
+      { seasonId, isFeatured: true },
+      { $set: { isFeatured: false } }
+    );
+    await RecapSeason.findByIdAndUpdate(
+      seasonId,
+      { $set: { featuredVideoId: null } }
+    );
+  }
+}
+
+/**
+ * Serializes SeasonSponsor rows joined with active/published master Sponsor data.
+ */
+async function getSeasonSponsorsPayload(seasonId, { publishedOnly = true } = {}) {
+  const query = { seasonId };
   if (publishedOnly) {
-    match.status = 'published';
+    query.status = 'published';
   }
 
-  const counts = await RecapVideo.aggregate([
-    { $match: match },
-    {
-      $group: {
-        _id: '$seasonId',
-        totalCount: { $sum: 1 },
-        publishedCount: {
-          $sum: { $cond: [{ $eq: ['$status', 'published'] }, 1, 0] }
+  const assignments = await SeasonSponsor.find(query)
+    .sort({ displayOrder: 1, createdAt: 1 })
+    .populate('sponsorId');
+
+  const results = [];
+  for (const row of assignments) {
+    const sponsor = row.sponsorId;
+    if (!sponsor) continue;
+
+    const sponsorIsPublic = sponsor.isActive !== false && sponsor.status !== 'draft';
+    if (publishedOnly && !sponsorIsPublic) continue;
+
+    const shortDesc = sponsor.shortDescription || sponsor.description || '';
+    const fullDesc = sponsor.fullDescription || sponsor.description || shortDesc;
+
+    results.push({
+      assignmentId: row.id,
+      seasonId: String(row.seasonId),
+      sponsorId: sponsor.id,
+      sponsorTier: row.sponsorTier || 'Partner',
+      displayOrder: row.displayOrder ?? 0,
+      assignmentStatus: row.status || 'published',
+      id: sponsor.id,
+      name: sponsor.name,
+      slug: sponsor.slug || '',
+      logo: sponsor.logo || '',
+      shortDescription: shortDesc,
+      fullDescription: fullDesc,
+      description: shortDesc,
+      website: sponsor.website || '',
+      socialLinks: {
+        instagram: sponsor.socialLinks?.instagram || '',
+        facebook: sponsor.socialLinks?.facebook || '',
+        linkedin: sponsor.socialLinks?.linkedin || '',
+        youtube: sponsor.socialLinks?.youtube || '',
+        twitter: sponsor.socialLinks?.twitter || '',
+        other: Array.isArray(sponsor.socialLinks?.other) ? sponsor.socialLinks.other.filter(Boolean) : []
+      },
+      isActive: sponsor.isActive !== false,
+      status: sponsor.status || (sponsor.isActive === false ? 'draft' : 'published')
+    });
+  }
+
+  return results;
+}
+
+/**
+ * Attaches video counts, sponsor counts, resolved winner artwork, and featured video metadata.
+ */
+async function enrichSeasons(seasons, { publishedOnly = true } = {}) {
+  if (!seasons.length) return [];
+  const seasonIds = seasons.map((s) => s._id);
+
+  const videoMatch = { seasonId: { $in: seasonIds } };
+  if (publishedOnly) {
+    videoMatch.status = 'published';
+  }
+
+  const [videoCounts, sponsorAssignments, allSeasonVideos] = await Promise.all([
+    RecapVideo.aggregate([
+      { $match: videoMatch },
+      {
+        $group: {
+          _id: '$seasonId',
+          totalCount: { $sum: 1 },
+          publishedCount: {
+            $sum: { $cond: [{ $eq: ['$status', 'published'] }, 1, 0] }
+          }
         }
       }
-    }
+    ]),
+    SeasonSponsor.find({
+      seasonId: { $in: seasonIds },
+      ...(publishedOnly ? { status: 'published' } : {})
+    }).populate('sponsorId', '_id isActive status'),
+    RecapVideo.find(videoMatch).sort({ isFeatured: -1, displayOrder: 1, episodeNumber: 1, createdAt: 1 })
   ]);
 
-  const countMap = new Map(counts.map((c) => [String(c._id), c]));
+  const countMap = new Map(videoCounts.map((c) => [String(c._id), c]));
+
+  const sponsorCountMap = new Map();
+  for (const link of sponsorAssignments) {
+    if (!link.sponsorId) continue;
+    if (publishedOnly && (link.sponsorId.isActive === false || link.sponsorId.status === 'draft')) {
+      continue;
+    }
+    const sid = String(link.seasonId);
+    sponsorCountMap.set(sid, (sponsorCountMap.get(sid) || 0) + 1);
+  }
+
+  const videosBySeason = new Map();
+  for (const v of allSeasonVideos) {
+    const sid = String(v.seasonId);
+    if (!videosBySeason.has(sid)) videosBySeason.set(sid, []);
+    videosBySeason.get(sid).push(v);
+  }
 
   return seasons.map((season) => {
-    const obj = typeof season.toObject === 'function' ? season.toObject({ virtuals: true }) : season;
-    const stats = countMap.get(String(obj._id));
+    const obj = typeof season.toObject === 'function' ? season.toObject({ virtuals: true }) : { ...season };
+    const sid = String(obj._id);
+    const stats = countMap.get(sid);
+    const seasonVideos = videosBySeason.get(sid) || [];
+
+    let featuredVideo = null;
+    if (obj.featuredVideoId) {
+      featuredVideo = seasonVideos.find((v) => String(v._id) === String(obj.featuredVideoId)) || null;
+    }
+    if (!featuredVideo) {
+      featuredVideo = seasonVideos.find((v) => v.isFeatured) || seasonVideos[0] || null;
+    }
+
+    const resolvedCharacter = obj.winner?.characterImage || obj.characterImage || '';
+    const resolvedAnimated = obj.winner?.animatedAsset || '';
+
     return {
       ...obj,
+      characterImage: resolvedCharacter,
+      winner: {
+        name: obj.winner?.name || '',
+        characterImage: resolvedCharacter,
+        animatedAsset: resolvedAnimated,
+        bio: obj.winner?.bio || ''
+      },
+      featuredVideoId: obj.featuredVideoId ? String(obj.featuredVideoId) : (featuredVideo?.id || null),
+      featuredVideo: featuredVideo
+        ? (typeof featuredVideo.toObject === 'function' ? featuredVideo.toObject({ virtuals: true }) : featuredVideo)
+        : null,
       videoCount: publishedOnly ? (stats?.publishedCount || 0) : (stats?.totalCount || 0),
-      publishedVideoCount: stats?.publishedCount || 0
+      publishedVideoCount: stats?.publishedCount || 0,
+      sponsorCount: sponsorCountMap.get(sid) || 0
     };
   });
 }
 
-function validateSeasonInput(body = {}, { partial = false } = {}) {
+async function validateSeasonInput(body = {}, { partial = false, existingSeasonId = null } = {}) {
   const data = {};
   const {
     seasonNumber,
@@ -64,6 +203,9 @@ function validateSeasonInput(body = {}, { partial = false } = {}) {
     year,
     coverImage,
     bannerImage,
+    characterImage,
+    winner,
+    featuredVideoId,
     youtubePlaylistId,
     youtubePlaylistUrl,
     status,
@@ -87,11 +229,11 @@ function validateSeasonInput(body = {}, { partial = false } = {}) {
   }
 
   if (!partial || slug !== undefined) {
-    const normalized = normalizeSlug(slug, data.seasonNumber);
-    if (!normalized) {
-      return { error: 'A valid URL slug is required (e.g. season-1)' };
+    const cleanSlug = normalizeSlug(slug, data.seasonNumber);
+    if (!cleanSlug || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(cleanSlug)) {
+      return { error: 'Slug must contain only lowercase letters, numbers, and hyphens' };
     }
-    data.slug = normalized;
+    data.slug = cleanSlug;
   }
 
   if (description !== undefined) {
@@ -99,32 +241,81 @@ function validateSeasonInput(body = {}, { partial = false } = {}) {
   }
 
   if (year !== undefined) {
-    if (year === '' || year === null) {
+    if (year === null || year === '') {
       data.year = null;
     } else {
       const parsedYear = Number(year);
       if (!Number.isInteger(parsedYear) || parsedYear < 1900 || parsedYear > 2100) {
-        return { error: 'Season year must be a valid 4-digit year' };
+        return { error: 'Year must be a valid 4-digit year' };
       }
       data.year = parsedYear;
     }
   }
 
   if (coverImage !== undefined) {
-    data.coverImage = String(coverImage ?? '').trim();
+    const res = sanitizeMediaOrUrl(coverImage, { label: 'Cover image' });
+    if (res.error) return { error: res.error };
+    data.coverImage = res.value;
   }
 
   if (bannerImage !== undefined) {
-    data.bannerImage = String(bannerImage ?? '').trim();
+    const res = sanitizeMediaOrUrl(bannerImage, { label: 'Banner image' });
+    if (res.error) return { error: res.error };
+    data.bannerImage = res.value;
+  }
+
+  // Support both nested winner object and top-level characterImage symmetrically
+  if (winner !== undefined || characterImage !== undefined) {
+    const winnerInput = typeof winner === 'object' && winner !== null ? winner : {};
+    const nextWinner = {};
+
+    if (winnerInput.name !== undefined) {
+      nextWinner.name = String(winnerInput.name ?? '').trim();
+    }
+    if (winnerInput.bio !== undefined) {
+      nextWinner.bio = String(winnerInput.bio ?? '').trim();
+    }
+
+    const rawChar = winnerInput.characterImage !== undefined ? winnerInput.characterImage : characterImage;
+    if (rawChar !== undefined) {
+      const res = sanitizeMediaOrUrl(rawChar, { label: 'Winner character image' });
+      if (res.error) return { error: res.error };
+      nextWinner.characterImage = res.value;
+      data.characterImage = res.value;
+    }
+
+    if (winnerInput.animatedAsset !== undefined) {
+      const res = sanitizeMediaOrUrl(winnerInput.animatedAsset, { label: 'Animated character asset' });
+      if (res.error) return { error: res.error };
+      nextWinner.animatedAsset = res.value;
+    }
+
+    data.winnerFields = nextWinner;
+  }
+
+  if (featuredVideoId !== undefined) {
+    if (!featuredVideoId) {
+      data.featuredVideoId = null;
+    } else if (!isValidObjectId(featuredVideoId)) {
+      return { error: 'Featured video reference is invalid' };
+    } else {
+      if (existingSeasonId) {
+        const videoDoc = await RecapVideo.findOne({ _id: featuredVideoId, seasonId: existingSeasonId }).select('_id');
+        if (!videoDoc) {
+          return { error: 'Featured video must belong to this season' };
+        }
+      }
+      data.featuredVideoId = featuredVideoId;
+    }
   }
 
   const rawPlaylist = youtubePlaylistId !== undefined ? youtubePlaylistId : youtubePlaylistUrl;
   if (rawPlaylist !== undefined) {
-    const cleanRaw = String(rawPlaylist ?? '').trim();
-    if (!cleanRaw) {
+    const trimmed = String(rawPlaylist ?? '').trim();
+    if (!trimmed) {
       data.youtubePlaylistId = '';
     } else {
-      const extracted = extractYouTubePlaylistId(cleanRaw);
+      const extracted = extractYouTubePlaylistId(trimmed);
       if (!extracted) {
         return { error: 'Please provide a valid YouTube playlist URL or playlist ID' };
       }
@@ -162,6 +353,7 @@ function validateVideoInput(body = {}, { partial = false } = {}) {
     thumbnail,
     duration,
     category,
+    isFeatured,
     publishedAt,
     status,
     displayOrder
@@ -197,7 +389,9 @@ function validateVideoInput(body = {}, { partial = false } = {}) {
   }
 
   if (thumbnail !== undefined) {
-    data.thumbnail = String(thumbnail ?? '').trim();
+    const res = sanitizeMediaOrUrl(thumbnail, { label: 'Video thumbnail' });
+    if (res.error) return { error: res.error };
+    data.thumbnail = res.value;
   }
 
   if (!partial && !data.thumbnail && data.youtubeVideoId) {
@@ -212,6 +406,10 @@ function validateVideoInput(body = {}, { partial = false } = {}) {
 
   if (category !== undefined) {
     data.category = String(category ?? '').trim() || 'Performance';
+  }
+
+  if (isFeatured !== undefined) {
+    data.isFeatured = Boolean(isFeatured);
   }
 
   if (publishedAt !== undefined) {
@@ -253,7 +451,7 @@ publicRecapRouter.get('/seasons', requireDatabase, async (req, res, next) => {
   try {
     const seasons = await RecapSeason.find({ status: 'published' })
       .sort({ displayOrder: 1, seasonNumber: 1, createdAt: 1 });
-    const enriched = await attachVideoCounts(seasons, { publishedOnly: true });
+    const enriched = await enrichSeasons(seasons, { publishedOnly: true });
     res.json(enriched);
   } catch (err) {
     next(err);
@@ -273,7 +471,7 @@ publicRecapRouter.get('/seasons/:slug', requireDatabase, async (req, res, next) 
       });
     }
 
-    const [enriched] = await attachVideoCounts([season], { publishedOnly: true });
+    const [enriched] = await enrichSeasons([season], { publishedOnly: true });
     res.json(enriched);
   } catch (err) {
     next(err);
@@ -296,6 +494,26 @@ publicRecapRouter.get('/seasons/:slug/videos', requireDatabase, async (req, res,
     const videos = await RecapVideo.find({ seasonId: season._id, status: 'published' })
       .sort({ displayOrder: 1, episodeNumber: 1, createdAt: 1 });
     res.json(videos);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// GET /api/recap/seasons/:slug/sponsors
+publicRecapRouter.get('/seasons/:slug/sponsors', requireDatabase, async (req, res, next) => {
+  try {
+    const cleanSlug = String(req.params.slug || '').trim().toLowerCase();
+    const season = await RecapSeason.findOne({ slug: cleanSlug, status: 'published' });
+    if (!season) {
+      return res.status(404).json({
+        success: false,
+        message: 'Recap season not found',
+        code: 'NOT_FOUND'
+      });
+    }
+
+    const sponsors = await getSeasonSponsorsPayload(season._id, { publishedOnly: true });
+    res.json(sponsors);
   } catch (err) {
     next(err);
   }
@@ -330,6 +548,39 @@ publicRecapRouter.get('/videos/:id', requireDatabase, async (req, res, next) => 
   }
 });
 
+// GET /api/recap/sponsors/:idOrSlug
+publicRecapRouter.get('/sponsors/:idOrSlug', requireDatabase, async (req, res, next) => {
+  try {
+    const param = String(req.params.idOrSlug || '').trim();
+    const query = isValidObjectId(param)
+      ? { _id: param }
+      : { slug: param.toLowerCase() };
+
+    const sponsor = await Sponsor.findOne({
+      ...query,
+      isActive: true,
+      $or: [{ status: 'published' }, { status: { $exists: false } }]
+    });
+
+    if (!sponsor) {
+      return res.status(404).json({
+        success: false,
+        message: 'Sponsor not found',
+        code: 'NOT_FOUND'
+      });
+    }
+
+    const shortDesc = sponsor.shortDescription || sponsor.description || '';
+    res.json({
+      ...sponsor.toObject({ virtuals: true }),
+      shortDescription: shortDesc,
+      fullDescription: sponsor.fullDescription || sponsor.description || shortDesc
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
 /* ==========================================================================
    ADMIN RECAP ROUTES (/api/admin/recap)
    ========================================================================== */
@@ -341,7 +592,7 @@ adminRecapRouter.get('/seasons', async (req, res, next) => {
   try {
     const seasons = await RecapSeason.find()
       .sort({ displayOrder: 1, seasonNumber: 1, createdAt: 1 });
-    const enriched = await attachVideoCounts(seasons, { publishedOnly: false });
+    const enriched = await enrichSeasons(seasons, { publishedOnly: false });
     res.json(enriched);
   } catch (err) {
     next(err);
@@ -351,7 +602,7 @@ adminRecapRouter.get('/seasons', async (req, res, next) => {
 // POST /api/admin/recap/seasons
 adminRecapRouter.post('/seasons', async (req, res, next) => {
   try {
-    const { data, error } = validateSeasonInput(req.body);
+    const { data, error } = await validateSeasonInput(req.body);
     if (error) {
       return res.status(400).json({
         success: false,
@@ -369,8 +620,18 @@ adminRecapRouter.post('/seasons', async (req, res, next) => {
       });
     }
 
-    const created = await RecapSeason.create(data);
-    const [enriched] = await attachVideoCounts([created], { publishedOnly: false });
+    const { winnerFields, ...seasonData } = data;
+    if (winnerFields) {
+      seasonData.winner = {
+        name: winnerFields.name || '',
+        characterImage: winnerFields.characterImage || '',
+        animatedAsset: winnerFields.animatedAsset || '',
+        bio: winnerFields.bio || ''
+      };
+    }
+
+    const created = await RecapSeason.create(seasonData);
+    const [enriched] = await enrichSeasons([created], { publishedOnly: false });
     res.status(201).json(enriched);
   } catch (err) {
     if (err?.code === 11000) {
@@ -396,7 +657,16 @@ const updateSeasonHandler = async (req, res, next) => {
       });
     }
 
-    const { data, error } = validateSeasonInput(req.body, { partial: true });
+    const currentSeason = await RecapSeason.findById(id);
+    if (!currentSeason) {
+      return res.status(404).json({
+        success: false,
+        message: 'Season not found',
+        code: 'NOT_FOUND'
+      });
+    }
+
+    const { data, error } = await validateSeasonInput(req.body, { partial: true, existingSeasonId: id });
     if (error) {
       return res.status(400).json({
         success: false,
@@ -416,21 +686,31 @@ const updateSeasonHandler = async (req, res, next) => {
       }
     }
 
+    const { winnerFields, ...updateFields } = data;
+    if (winnerFields) {
+      const mergedWinner = {
+        name: currentSeason.winner?.name || '',
+        characterImage: currentSeason.winner?.characterImage || currentSeason.characterImage || '',
+        animatedAsset: currentSeason.winner?.animatedAsset || '',
+        bio: currentSeason.winner?.bio || '',
+        ...winnerFields
+      };
+      updateFields.winner = mergedWinner;
+      updateFields.characterImage = mergedWinner.characterImage || '';
+    }
+
     const updated = await RecapSeason.findByIdAndUpdate(
       id,
-      { $set: data },
+      { $set: updateFields },
       { returnDocument: 'after', runValidators: true }
     );
 
-    if (!updated) {
-      return res.status(404).json({
-        success: false,
-        message: 'Season not found',
-        code: 'NOT_FOUND'
-      });
+    if (updateFields.featuredVideoId !== undefined) {
+      await syncSeasonFeaturedVideo(id, updateFields.featuredVideoId);
     }
 
-    const [enriched] = await attachVideoCounts([updated], { publishedOnly: false });
+    const refreshed = await RecapSeason.findById(id);
+    const [enriched] = await enrichSeasons([refreshed || updated], { publishedOnly: false });
     res.json(enriched);
   } catch (err) {
     if (err?.code === 11000) {
@@ -484,13 +764,15 @@ adminRecapRouter.delete('/seasons/:id', async (req, res, next) => {
       deletedVideos = delRes.deletedCount || 0;
     }
 
+    const delSponsors = await SeasonSponsor.deleteMany({ seasonId: id });
     await RecapSeason.findByIdAndDelete(id);
 
     res.json({
       success: true,
       message: 'Season deleted successfully',
       id,
-      deletedVideos
+      deletedVideos,
+      detachedSponsors: delSponsors.deletedCount || 0
     });
   } catch (err) {
     next(err);
@@ -547,7 +829,6 @@ adminRecapRouter.post('/seasons/:id/videos', async (req, res, next) => {
       });
     }
 
-    // Default episodeNumber and displayOrder sequentially if omitted
     const bodyWithDefaults = { ...req.body };
     if (bodyWithDefaults.episodeNumber === undefined || bodyWithDefaults.episodeNumber === '') {
       const latestEp = await RecapVideo.findOne({ seasonId: id }).sort({ episodeNumber: -1 }).select('episodeNumber');
@@ -581,6 +862,10 @@ adminRecapRouter.post('/seasons/:id/videos', async (req, res, next) => {
       ...data,
       seasonId: id
     });
+
+    if (created.isFeatured) {
+      await syncSeasonFeaturedVideo(id, created._id);
+    }
 
     res.status(201).json(created);
   } catch (err) {
@@ -701,6 +986,15 @@ const updateVideoHandler = async (req, res, next) => {
       { returnDocument: 'after', runValidators: true }
     );
 
+    if (data.isFeatured === true) {
+      await syncSeasonFeaturedVideo(currentVideo.seasonId, updated._id);
+    } else if (data.isFeatured === false) {
+      const seasonDoc = await RecapSeason.findById(currentVideo.seasonId).select('featuredVideoId');
+      if (seasonDoc?.featuredVideoId && String(seasonDoc.featuredVideoId) === String(updated._id)) {
+        await RecapSeason.findByIdAndUpdate(currentVideo.seasonId, { $set: { featuredVideoId: null } });
+      }
+    }
+
     res.json(updated);
   } catch (err) {
     if (err?.code === 11000) {
@@ -738,10 +1032,203 @@ adminRecapRouter.delete('/videos/:id', async (req, res, next) => {
       });
     }
 
+    await RecapSeason.updateOne(
+      { _id: deleted.seasonId, featuredVideoId: deleted._id },
+      { $set: { featuredVideoId: null } }
+    );
+
     res.json({
       success: true,
       message: 'Video deleted successfully',
       id
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/* ==========================================================================
+   ADMIN SEASON-SPONSOR RELATIONSHIPS (/api/admin/recap/seasons/:id/sponsors)
+   ========================================================================== */
+
+// GET /api/admin/recap/seasons/:id/sponsors
+adminRecapRouter.get('/seasons/:id/sponsors', async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    if (!isValidObjectId(id)) {
+      return res.status(404).json({ success: false, message: 'Season not found', code: 'NOT_FOUND' });
+    }
+    const season = await RecapSeason.findById(id).select('_id');
+    if (!season) {
+      return res.status(404).json({ success: false, message: 'Season not found', code: 'NOT_FOUND' });
+    }
+
+    const sponsors = await getSeasonSponsorsPayload(id, { publishedOnly: false });
+    res.json(sponsors);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// POST /api/admin/recap/seasons/:id/sponsors
+adminRecapRouter.post('/seasons/:id/sponsors', async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const { sponsorId, sponsorTier, displayOrder, status } = req.body || {};
+
+    if (!isValidObjectId(id)) {
+      return res.status(404).json({ success: false, message: 'Season not found', code: 'NOT_FOUND' });
+    }
+    if (!isValidObjectId(sponsorId)) {
+      return res.status(400).json({ success: false, message: 'Valid sponsor selection is required', code: 'VALIDATION_ERROR' });
+    }
+
+    const [season, sponsor] = await Promise.all([
+      RecapSeason.findById(id).select('_id'),
+      Sponsor.findById(sponsorId).select('_id name')
+    ]);
+    if (!season) {
+      return res.status(404).json({ success: false, message: 'Season not found', code: 'NOT_FOUND' });
+    }
+    if (!sponsor) {
+      return res.status(404).json({ success: false, message: 'Selected sponsor does not exist', code: 'NOT_FOUND' });
+    }
+
+    const existing = await SeasonSponsor.findOne({ seasonId: id, sponsorId }).select('_id');
+    if (existing) {
+      return res.status(409).json({
+        success: false,
+        message: `"${sponsor.name}" is already assigned to this season.`,
+        code: 'DUPLICATE'
+      });
+    }
+
+    let orderVal = Number(displayOrder);
+    if (!Number.isFinite(orderVal)) {
+      const last = await SeasonSponsor.findOne({ seasonId: id }).sort({ displayOrder: -1 }).select('displayOrder');
+      orderVal = (last?.displayOrder ?? -1) + 1;
+    }
+
+    const cleanStatus = VALID_STATUSES.includes(status) ? status : 'published';
+    await SeasonSponsor.create({
+      seasonId: id,
+      sponsorId,
+      sponsorTier: String(sponsorTier || 'Partner').trim() || 'Partner',
+      displayOrder: orderVal,
+      status: cleanStatus
+    });
+
+    const list = await getSeasonSponsorsPayload(id, { publishedOnly: false });
+    res.status(201).json(list);
+  } catch (err) {
+    if (err?.code === 11000) {
+      return res.status(409).json({
+        success: false,
+        message: 'Sponsor is already assigned to this season.',
+        code: 'DUPLICATE'
+      });
+    }
+    next(err);
+  }
+});
+
+// PUT & PATCH /api/admin/recap/seasons/:id/sponsors/reorder
+const reorderSeasonSponsorsHandler = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const { orderedIds } = req.body || {};
+
+    if (!isValidObjectId(id)) {
+      return res.status(404).json({ success: false, message: 'Season not found', code: 'NOT_FOUND' });
+    }
+    if (!Array.isArray(orderedIds) || orderedIds.length === 0) {
+      return res.status(400).json({ success: false, message: 'orderedIds array is required', code: 'VALIDATION_ERROR' });
+    }
+
+    const validIds = orderedIds.filter((aid) => isValidObjectId(aid));
+    if (validIds.length !== orderedIds.length) {
+      return res.status(400).json({ success: false, message: 'All orderedIds must be valid assignment IDs', code: 'VALIDATION_ERROR' });
+    }
+
+    await SeasonSponsor.bulkWrite(
+      validIds.map((aid, idx) => ({
+        updateOne: {
+          filter: { _id: aid, seasonId: id },
+          update: { $set: { displayOrder: idx } }
+        }
+      }))
+    );
+
+    const updatedList = await getSeasonSponsorsPayload(id, { publishedOnly: false });
+    res.json(updatedList);
+  } catch (err) {
+    next(err);
+  }
+};
+
+adminRecapRouter.put('/seasons/:id/sponsors/reorder', reorderSeasonSponsorsHandler);
+adminRecapRouter.patch('/seasons/:id/sponsors/reorder', reorderSeasonSponsorsHandler);
+
+// PUT & PATCH /api/admin/recap/seasons/:id/sponsors/:assignmentId
+const updateSeasonSponsorHandler = async (req, res, next) => {
+  try {
+    const { id, assignmentId } = req.params;
+    if (!isValidObjectId(id) || !isValidObjectId(assignmentId)) {
+      return res.status(404).json({ success: false, message: 'Season sponsor link not found', code: 'NOT_FOUND' });
+    }
+
+    const updates = {};
+    const { sponsorTier, displayOrder, status } = req.body || {};
+    if (sponsorTier !== undefined) {
+      updates.sponsorTier = String(sponsorTier || '').trim() || 'Partner';
+    }
+    if (displayOrder !== undefined && Number.isFinite(Number(displayOrder))) {
+      updates.displayOrder = Number(displayOrder);
+    }
+    if (status !== undefined) {
+      if (!VALID_STATUSES.includes(status)) {
+        return res.status(400).json({ success: false, message: `Invalid status. Allowed: ${VALID_STATUSES.join(', ')}`, code: 'VALIDATION_ERROR' });
+      }
+      updates.status = status;
+    }
+
+    const updated = await SeasonSponsor.findOneAndUpdate(
+      { _id: assignmentId, seasonId: id },
+      { $set: updates },
+      { returnDocument: 'after', runValidators: true }
+    );
+    if (!updated) {
+      return res.status(404).json({ success: false, message: 'Season sponsor assignment not found', code: 'NOT_FOUND' });
+    }
+
+    const list = await getSeasonSponsorsPayload(id, { publishedOnly: false });
+    res.json(list);
+  } catch (err) {
+    next(err);
+  }
+};
+
+adminRecapRouter.put('/seasons/:id/sponsors/:assignmentId', updateSeasonSponsorHandler);
+adminRecapRouter.patch('/seasons/:id/sponsors/:assignmentId', updateSeasonSponsorHandler);
+
+// DELETE /api/admin/recap/seasons/:id/sponsors/:assignmentId
+// Removes sponsor from ONLY this season; master sponsor record stays intact.
+adminRecapRouter.delete('/seasons/:id/sponsors/:assignmentId', async (req, res, next) => {
+  try {
+    const { id, assignmentId } = req.params;
+    if (!isValidObjectId(id) || !isValidObjectId(assignmentId)) {
+      return res.status(404).json({ success: false, message: 'Season sponsor assignment not found', code: 'NOT_FOUND' });
+    }
+
+    const deleted = await SeasonSponsor.findOneAndDelete({ _id: assignmentId, seasonId: id });
+    if (!deleted) {
+      return res.status(404).json({ success: false, message: 'Season sponsor assignment not found', code: 'NOT_FOUND' });
+    }
+
+    res.json({
+      success: true,
+      message: 'Sponsor removed from this season successfully',
+      assignmentId
     });
   } catch (err) {
     next(err);

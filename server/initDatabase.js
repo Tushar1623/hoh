@@ -5,6 +5,7 @@ import FeaturedVideo from './models/FeaturedVideo.js';
 import TicketSettings from './models/TicketSettings.js';
 import SiteSettings from './models/SiteSettings.js';
 import Sponsor from './models/Sponsor.js';
+import SeasonSponsor from './models/SeasonSponsor.js';
 import RecapSeason from './models/RecapSeason.js';
 import RecapVideo from './models/RecapVideo.js';
 import AdminSession from './models/AdminSession.js';
@@ -16,6 +17,7 @@ export const DATABASE_MODELS = [
   TicketSettings,
   SiteSettings,
   Sponsor,
+  SeasonSponsor,
   RecapSeason,
   RecapVideo,
   AdminSession

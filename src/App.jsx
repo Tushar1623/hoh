@@ -9,6 +9,7 @@ import Home from './pages/Home.jsx';
 import Participate from './pages/Participate.jsx';
 import Tickets from './pages/Tickets.jsx';
 import Recap from './pages/Recap.jsx';
+import RecapSeasonDetail from './pages/RecapSeasonDetail.jsx';
 import Sponsors from './pages/Sponsors.jsx';
 import NotFound from './pages/NotFound.jsx';
 
@@ -52,7 +53,7 @@ export const App = () => {
           <Route path="/participate" element={<Participate />} />
           <Route path="/tickets" element={<Tickets />} />
           <Route path="/recap" element={<Recap />} />
-          <Route path="/recap/:slug" element={<Recap />} />
+          <Route path="/recap/:slug" element={<RecapSeasonDetail />} />
           <Route path="/sponsors" element={<Sponsors />} />
           <Route path="*" element={<NotFound />} />
         </Route>

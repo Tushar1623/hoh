@@ -43,6 +43,11 @@ const recapVideoSchema = new mongoose.Schema({
     default: 'Performance',
     trim: true
   },
+  isFeatured: {
+    type: Boolean,
+    default: false,
+    index: true
+  },
   publishedAt: {
     type: Date,
     default: Date.now
@@ -69,6 +74,7 @@ const recapVideoSchema = new mongoose.Schema({
 });
 
 recapVideoSchema.index({ seasonId: 1, status: 1, displayOrder: 1, episodeNumber: 1 });
+recapVideoSchema.index({ seasonId: 1, isFeatured: 1 });
 recapVideoSchema.index({ seasonId: 1, episodeNumber: 1 }, { unique: true });
 
 recapVideoSchema.virtual('id').get(function () {
