@@ -10,7 +10,7 @@ async function request(endpoint, options = {}) {
   const token = sessionStorage.getItem('hoh_admin_token');
 
   const headers = {
-    'Content-Type': 'application/json',
+    ...(options.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
     ...(options.headers || {})
   };

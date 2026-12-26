@@ -25,6 +25,46 @@ const app = express();
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
+const LOCAL_DEV_ORIGIN_RE = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\]|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2\d|3[0-1])\.\d{1,3}\.\d{1,3})(:\d+)?$/i;
+const HOSTED_PREVIEW_ORIGIN_RE = /^https?:\/\/[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(vercel\.app|onrender\.com|netlify\.app|pages\.dev)(?::\d+)?$/i;
+
+/**
+ * Parses comma-separated origin URLs from env vars and expands www./apex siblings.
+ */
+function parseConfiguredOrigins(rawValue) {
+  if (!rawValue || typeof rawValue !== 'string') {
+    return [];
+  }
+
+  const origins = new Set();
+
+  for (const part of rawValue.split(',')) {
+    const trimmed = part.trim().replace(/\/+$/, '').replace(/\/api$/i, '');
+    if (!trimmed) continue;
+
+    const candidates = /^https?:\/\//i.test(trimmed)
+      ? [trimmed]
+      : [`https://${trimmed}`, `http://${trimmed}`];
+
+    for (const candidate of candidates) {
+      try {
+        const parsed = new URL(candidate);
+        origins.add(parsed.origin);
+
+        if (parsed.hostname.startsWith('www.')) {
+          origins.add(`${parsed.protocol}//${parsed.hostname.slice(4)}${parsed.port ? `:${parsed.port}` : ''}`);
+        } else if (parsed.hostname.includes('.') && !/^\d+\.\d+\.\d+\.\d+$/.test(parsed.hostname)) {
+          origins.add(`${parsed.protocol}//www.${parsed.hostname}${parsed.port ? `:${parsed.port}` : ''}`);
+        }
+      } catch {
+        // Ignore malformed URL entries
+      }
+    }
+  }
+
+  return Array.from(origins);
+}
+
 // Apply CORS strictly to API routes so frontend static assets and SPA pages are not processed by CORS
 app.use('/api', cors({
   origin: (origin, callback) => {
@@ -34,31 +74,32 @@ app.use('/api', cors({
     }
 
     const rawFrontendUrl = process.env.FRONTEND_URL?.trim();
-    const cleanFrontendUrl = rawFrontendUrl ? rawFrontendUrl.replace(/\/+$/, '').replace(/\/api$/, '') : null;
+    const rawCorsOrigins = process.env.CORS_ORIGINS?.trim();
+    const hasConfiguredOrigins = Boolean(rawFrontendUrl || rawCorsOrigins);
 
-    const allowedOrigins = [
+    const allowedOrigins = new Set([
       'http://localhost:3000',
       'http://127.0.0.1:3000',
       'http://localhost:5000',
       'http://127.0.0.1:5000',
-      cleanFrontendUrl
-    ].filter(Boolean);
+      ...parseConfiguredOrigins(rawFrontendUrl),
+      ...parseConfiguredOrigins(rawCorsOrigins)
+    ]);
 
-    // Explicitly allowed origins
-    if (allowedOrigins.includes(origin)) {
+    if (
+      allowedOrigins.has(origin) ||
+      LOCAL_DEV_ORIGIN_RE.test(origin) ||
+      HOSTED_PREVIEW_ORIGIN_RE.test(origin) ||
+      !hasConfiguredOrigins
+    ) {
       return callback(null, true);
     }
 
-    // Allow Vercel deployments, Render subdomains, and localhost on any port
-    const isVercel = /\.vercel\.app$/.test(origin);
-    const isLocalhost = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
-    const isRender = /\.onrender\.com$/.test(origin);
-
-    if (isVercel || isLocalhost || isRender || !rawFrontendUrl) {
-      return callback(null, true);
-    }
-
-    return callback(new Error('Blocked by CORS policy'));
+    console.warn(`[CORS] Blocked origin: ${origin} (FRONTEND_URL=${rawFrontendUrl || 'unset'})`);
+    const corsError = new Error('Blocked by CORS policy');
+    corsError.status = 403;
+    corsError.code = 'CORS_BLOCKED';
+    return callback(corsError);
   },
   credentials: true
 }));
