@@ -6,8 +6,9 @@ const router = Router();
 // POST /api/auth/login
 router.post('/login', async (req, res, next) => {
   try {
-    const password = req.body.password || req.body.passcode;
-    const configuredPassword = process.env.ADMIN_PASSWORD;
+    const rawPassword = req.body?.password || req.body?.passcode;
+    const password = typeof rawPassword === 'string' ? rawPassword.trim() : '';
+    const configuredPassword = process.env.ADMIN_PASSWORD?.trim();
 
     if (!configuredPassword) {
       return res.status(500).json({

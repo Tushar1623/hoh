@@ -73,6 +73,10 @@ const eventSchema = new mongoose.Schema({
   toObject: { virtuals: true }
 });
 
+// Indexes
+eventSchema.index({ published: 1, status: 1, dateTime: 1 });
+eventSchema.index({ dateTime: 1, createdAt: -1 });
+
 // Virtual alias
 eventSchema.virtual('id').get(function () { return this.eventId; });
 

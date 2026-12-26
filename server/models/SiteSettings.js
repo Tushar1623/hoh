@@ -17,6 +17,11 @@ const siteSettingsSchema = new mongoose.Schema({
     default: "India's Biggest Stand-Up Comedy Talent Hunt",
     trim: true
   },
+  logoUrl: {
+    type: String,
+    default: '/HoH.jpg',
+    trim: true
+  },
   contactNumber: {
     type: String,
     default: '',

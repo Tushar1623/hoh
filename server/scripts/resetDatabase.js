@@ -17,6 +17,7 @@ import Event from '../models/Event.js';
 import FeaturedVideo from '../models/FeaturedVideo.js';
 import TicketSettings from '../models/TicketSettings.js';
 import SiteSettings from '../models/SiteSettings.js';
+import Sponsor from '../models/Sponsor.js';
 import AdminSession from '../models/AdminSession.js';
 
 function askConfirmation(question) {
@@ -82,6 +83,9 @@ async function resetDatabase() {
 
     const siteResult = await SiteSettings.deleteMany({});
     console.log(`- Site Settings deleted: ${siteResult.deletedCount}`);
+
+    const sponsorResult = await Sponsor.deleteMany({});
+    console.log(`- Sponsors deleted: ${sponsorResult.deletedCount}`);
 
     const sessionResult = await AdminSession.deleteMany({});
     console.log(`- Admin Sessions deleted: ${sessionResult.deletedCount}`);

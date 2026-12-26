@@ -9,6 +9,7 @@ const router = Router();
 const DEFAULT_BRAND_IDENTITY = {
   siteName: 'House of Humour',
   tagline: "India's Biggest Stand-Up Comedy Talent Hunt",
+  logoUrl: '/HoH.jpg',
   contactNumber: '',
   email: '',
   instagram: '',
@@ -26,6 +27,7 @@ router.get('/', async (req, res, next) => {
     res.json({
       siteName: settings.siteName || DEFAULT_BRAND_IDENTITY.siteName,
       tagline: settings.tagline || DEFAULT_BRAND_IDENTITY.tagline,
+      logoUrl: settings.logoUrl || DEFAULT_BRAND_IDENTITY.logoUrl,
       contactNumber: settings.contactNumber || '',
       email: settings.email || '',
       instagram: settings.instagram || '',
@@ -40,21 +42,24 @@ router.get('/', async (req, res, next) => {
 // PATCH & PUT /api/settings (Admin only: update site settings)
 const updateSettingsHandler = async (req, res, next) => {
   try {
-    const { siteName, tagline, contactNumber, email, instagram, youtube } = req.body;
+    const { siteName, tagline, logoUrl, contactNumber, email, instagram, youtube } = req.body || {};
+
+    const updateFields = {
+      siteName: siteName?.trim() || 'House of Humour',
+      tagline: tagline?.trim() || "India's Biggest Stand-Up Comedy Talent Hunt",
+      contactNumber: contactNumber?.trim() || '',
+      email: email?.trim() || '',
+      instagram: instagram?.trim() || '',
+      youtube: youtube?.trim() || ''
+    };
+    if (logoUrl !== undefined) {
+      updateFields.logoUrl = String(logoUrl ?? '').trim() || '/HoH.jpg';
+    }
 
     const updated = await SiteSettings.findOneAndUpdate(
       { key: 'site_settings' },
-      {
-        $set: {
-          siteName: siteName?.trim() || 'House of Humour',
-          tagline: tagline?.trim() || "India's Biggest Stand-Up Comedy Talent Hunt",
-          contactNumber: contactNumber?.trim() || '',
-          email: email?.trim() || '',
-          instagram: instagram?.trim() || '',
-          youtube: youtube?.trim() || ''
-        }
-      },
-      { new: true, upsert: true }
+      { $set: updateFields },
+      { new: true, upsert: true, runValidators: true }
     );
 
     res.json({

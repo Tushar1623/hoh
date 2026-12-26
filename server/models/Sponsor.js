@@ -38,6 +38,8 @@ const sponsorSchema = new mongoose.Schema({
   toObject: { virtuals: true }
 });
 
+sponsorSchema.index({ isActive: 1, sortOrder: 1, createdAt: -1 });
+
 sponsorSchema.virtual('id').get(function () {
   return this._id.toHexString();
 });

@@ -9,11 +9,13 @@ const ticketSettingsSchema = new mongoose.Schema({
   },
   generalPrice: {
     type: Number,
-    default: 0
+    default: 0,
+    min: 0
   },
   vipPrice: {
     type: Number,
-    default: 0
+    default: 0,
+    min: 0
   },
   bookingUrl: {
     type: String,

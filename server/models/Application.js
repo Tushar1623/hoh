@@ -74,6 +74,8 @@ const applicationSchema = new mongoose.Schema({
 
 // Indexes
 applicationSchema.index({ createdAt: -1 });
+applicationSchema.index({ status: 1, createdAt: -1 });
+applicationSchema.index({ email: 1, status: 1 });
 
 // Virtual aliases for clean compatibility
 applicationSchema.virtual('id').get(function () { return this.applicationId; });

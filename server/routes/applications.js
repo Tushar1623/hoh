@@ -125,9 +125,20 @@ router.post('/', requireDatabase, async (req, res, next) => {
 const updateApplicationHandler = async (req, res, next) => {
   try {
     const idParam = req.params.id;
-    const { status } = req.body;
+    const {
+      status,
+      name,
+      phone,
+      email,
+      city,
+      performanceVideo,
+      shortIntroduction,
+      instagram,
+      youtube,
+      experience
+    } = req.body || {};
 
-    if (status && !VALID_APPLICATION_STATUSES.includes(status)) {
+    if (status !== undefined && !VALID_APPLICATION_STATUSES.includes(status)) {
       return res.status(400).json({
         success: false,
         message: `Invalid application status: ${status}. Allowed: ${VALID_APPLICATION_STATUSES.join(', ')}`,
@@ -135,9 +146,21 @@ const updateApplicationHandler = async (req, res, next) => {
       });
     }
 
+    const updateData = {};
+    if (status !== undefined) updateData.status = status;
+    if (name !== undefined) updateData.name = String(name).trim();
+    if (phone !== undefined) updateData.phone = String(phone).trim();
+    if (email !== undefined) updateData.email = String(email).trim().toLowerCase();
+    if (city !== undefined) updateData.city = String(city).trim();
+    if (performanceVideo !== undefined) updateData.performanceVideo = String(performanceVideo).trim();
+    if (shortIntroduction !== undefined) updateData.shortIntroduction = String(shortIntroduction).trim();
+    if (instagram !== undefined) updateData.instagram = String(instagram).trim();
+    if (youtube !== undefined) updateData.youtube = String(youtube).trim();
+    if (experience !== undefined) updateData.experience = String(experience).trim();
+
     const updated = await Application.findOneAndUpdate(
       buildAppIdQuery(idParam),
-      { $set: req.body },
+      { $set: updateData },
       { new: true, runValidators: true }
     );
 

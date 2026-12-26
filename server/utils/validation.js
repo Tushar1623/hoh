@@ -113,3 +113,4 @@ export function escapeRegex(text = '') {
 
 export const VALID_APPLICATION_STATUSES = ['PENDING', 'SHORTLISTED', 'APPROVED', 'REJECTED'];
 export const VALID_EVENT_STATUSES = ['UPCOMING', 'LIVE', 'COMPLETED'];
+export const VALID_TICKET_AVAILABILITIES = ['OPEN', 'FAST_FILLING', 'SOLD_OUT', 'COMING_SOON'];

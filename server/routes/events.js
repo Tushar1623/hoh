@@ -4,7 +4,7 @@ import mongoose from 'mongoose';
 import Event from '../models/Event.js';
 import { requireAuth } from '../middleware/auth.js';
 import { requireDatabase } from '../middleware/database.js';
-import { VALID_EVENT_STATUSES } from '../utils/validation.js';
+import { VALID_EVENT_STATUSES, isValidUrl } from '../utils/validation.js';
 
 const router = Router();
 
@@ -95,6 +95,34 @@ router.post('/', requireAuth, requireDatabase, async (req, res, next) => {
       });
     }
 
+    const parsedDate = new Date(dateTime);
+    if (isNaN(parsedDate.getTime())) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid event date and time',
+        code: 'VALIDATION_ERROR'
+      });
+    }
+
+    const cleanBookingUrl = typeof bookingUrl === 'string' ? bookingUrl.trim() : '';
+    if (cleanBookingUrl && !isValidUrl(cleanBookingUrl)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Booking URL must be a valid http:// or https:// URL',
+        code: 'VALIDATION_ERROR'
+      });
+    }
+
+    const parsedGeneralPrice = generalPrice !== undefined && generalPrice !== '' ? Number(generalPrice) : 0;
+    const parsedVipPrice = vipPrice !== undefined && vipPrice !== '' ? Number(vipPrice) : 0;
+    if (!Number.isFinite(parsedGeneralPrice) || parsedGeneralPrice < 0 || !Number.isFinite(parsedVipPrice) || parsedVipPrice < 0) {
+      return res.status(400).json({
+        success: false,
+        message: 'Ticket prices must be valid non-negative numbers',
+        code: 'VALIDATION_ERROR'
+      });
+    }
+
     const eventId = req.body.eventId || `ev-${Date.now().toString(36)}-${crypto.randomBytes(2).toString('hex')}`;
 
     const created = await Event.create({
@@ -102,12 +130,12 @@ router.post('/', requireAuth, requireDatabase, async (req, res, next) => {
       title: title.trim(),
       city: city.trim(),
       venue: venue.trim(),
-      dateTime: new Date(dateTime).toISOString(),
-      prize: prize?.trim() || '',
-      generalPrice: Number(generalPrice) || 0,
-      vipPrice: Number(vipPrice) || 0,
-      bookingUrl: bookingUrl?.trim() || '',
-      description: description?.trim() || '',
+      dateTime: parsedDate.toISOString(),
+      prize: String(prize ?? '').trim(),
+      generalPrice: parsedGeneralPrice,
+      vipPrice: parsedVipPrice,
+      bookingUrl: cleanBookingUrl,
+      description: String(description ?? '').trim(),
       status: VALID_EVENT_STATUSES.includes(status) ? status : 'UPCOMING',
       published: published !== false
     });
@@ -122,22 +150,130 @@ router.post('/', requireAuth, requireDatabase, async (req, res, next) => {
 const updateEventHandler = async (req, res, next) => {
   try {
     const idParam = req.params.id;
-    const updateData = { ...req.body };
+    const {
+      title,
+      city,
+      venue,
+      dateTime,
+      prize,
+      generalPrice,
+      vipPrice,
+      bookingUrl,
+      description,
+      status,
+      published
+    } = req.body || {};
 
-    if (updateData.dateTime) {
-      updateData.dateTime = new Date(updateData.dateTime).toISOString();
+    const updateData = {};
+
+    if (title !== undefined) {
+      if (!String(title).trim()) {
+        return res.status(400).json({
+          success: false,
+          message: 'Event title is required',
+          code: 'VALIDATION_ERROR'
+        });
+      }
+      updateData.title = String(title).trim();
     }
-    if (updateData.generalPrice !== undefined) {
-      updateData.generalPrice = Number(updateData.generalPrice) || 0;
+
+    if (city !== undefined) {
+      if (!String(city).trim()) {
+        return res.status(400).json({
+          success: false,
+          message: 'City is required',
+          code: 'VALIDATION_ERROR'
+        });
+      }
+      updateData.city = String(city).trim();
     }
-    if (updateData.vipPrice !== undefined) {
-      updateData.vipPrice = Number(updateData.vipPrice) || 0;
+
+    if (venue !== undefined) {
+      if (!String(venue).trim()) {
+        return res.status(400).json({
+          success: false,
+          message: 'Venue is required',
+          code: 'VALIDATION_ERROR'
+        });
+      }
+      updateData.venue = String(venue).trim();
+    }
+
+    if (dateTime !== undefined) {
+      const parsedDate = new Date(dateTime);
+      if (isNaN(parsedDate.getTime())) {
+        return res.status(400).json({
+          success: false,
+          message: 'Invalid event date and time',
+          code: 'VALIDATION_ERROR'
+        });
+      }
+      updateData.dateTime = parsedDate.toISOString();
+    }
+
+    if (prize !== undefined) {
+      updateData.prize = String(prize ?? '').trim();
+    }
+
+    if (generalPrice !== undefined) {
+      const parsed = Number(generalPrice);
+      if (!Number.isFinite(parsed) || parsed < 0) {
+        return res.status(400).json({
+          success: false,
+          message: 'General ticket price must be a non-negative number',
+          code: 'VALIDATION_ERROR'
+        });
+      }
+      updateData.generalPrice = parsed;
+    }
+
+    if (vipPrice !== undefined) {
+      const parsed = Number(vipPrice);
+      if (!Number.isFinite(parsed) || parsed < 0) {
+        return res.status(400).json({
+          success: false,
+          message: 'VIP ticket price must be a non-negative number',
+          code: 'VALIDATION_ERROR'
+        });
+      }
+      updateData.vipPrice = parsed;
+    }
+
+    if (bookingUrl !== undefined) {
+      const cleanBookingUrl = String(bookingUrl ?? '').trim();
+      if (cleanBookingUrl && !isValidUrl(cleanBookingUrl)) {
+        return res.status(400).json({
+          success: false,
+          message: 'Booking URL must be a valid http:// or https:// URL',
+          code: 'VALIDATION_ERROR'
+        });
+      }
+      updateData.bookingUrl = cleanBookingUrl;
+    }
+
+    if (description !== undefined) {
+      updateData.description = String(description ?? '').trim();
+    }
+
+    if (status !== undefined) {
+      if (!VALID_EVENT_STATUSES.includes(status)) {
+        return res.status(400).json({
+          success: false,
+          message: `Invalid event status: ${status}. Allowed: ${VALID_EVENT_STATUSES.join(', ')}`,
+          code: 'VALIDATION_ERROR'
+        });
+      }
+      updateData.status = status;
+    }
+
+    if (published !== undefined) {
+      updateData.published = Boolean(published);
     }
 
     const updated = await Event.findOneAndUpdate(
       buildEventIdQuery(idParam),
       { $set: updateData },
-      { new: true }
+      { new: true, runValidators: true }
     );
 
     if (!updated) {

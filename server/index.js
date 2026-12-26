@@ -13,6 +13,7 @@ dotenv.config({
 
 import app from './app.js';
 import { connectDB, getDatabaseStatus } from './db.js';
+import { ensureDatabaseStructure } from './initDatabase.js';
 
 const PORT = parseInt(process.env.PORT, 10) || 5000;
 
@@ -42,7 +43,16 @@ async function startServer() {
   // Establish connection BEFORE starting server
   const connected = await connectDB();
 
-  if (!connected) {
+  if (connected) {
+    try {
+      const result = await ensureDatabaseStructure();
+      if (result.initialized) {
+        console.log(`Database structure verified (${result.collections.length} collections)`);
+      }
+    } catch (err) {
+      console.error(`Database structure initialization warning: ${err.message}`);
+    }
+  } else {
     console.error('MongoDB connection failed: Database is currently unavailable.');
     console.warn('⚠️  Server starting in degraded mode: database-dependent endpoints will return HTTP 503.');
   }

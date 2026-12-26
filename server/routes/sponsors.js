@@ -61,47 +61,48 @@ router.post('/', requireAuth, requireDatabase, async (req, res, next) => {
   }
 });
 
-// PUT /api/sponsors/:id (Admin only: update sponsor)
-router.put('/:id', requireAuth, requireDatabase, async (req, res, next) => {
+// PATCH & PUT /api/sponsors/:id (Admin only: update sponsor)
+const updateSponsorHandler = async (req, res, next) => {
   try {
     const idParam = req.params.id;
-    const updateData = { ...req.body };
+    const { name, logo, website, description, sortOrder, isActive } = req.body || {};
+    const updateData = {};
 
-    if (updateData.name !== undefined) {
-      if (!updateData.name?.trim()) {
+    if (name !== undefined) {
+      if (!String(name).trim()) {
         return res.status(400).json({
           success: false,
           message: 'Sponsor name is required',
           code: 'VALIDATION_ERROR'
         });
       }
-      updateData.name = updateData.name.trim();
+      updateData.name = String(name).trim();
     }
 
-    if (updateData.logo !== undefined) {
-      updateData.logo = (updateData.logo || '').trim();
+    if (logo !== undefined) {
+      updateData.logo = String(logo ?? '').trim();
     }
 
-    if (updateData.website !== undefined) {
-      updateData.website = (updateData.website || '').trim();
+    if (website !== undefined) {
+      updateData.website = String(website ?? '').trim();
     }
 
-    if (updateData.description !== undefined) {
-      updateData.description = (updateData.description || '').trim();
+    if (description !== undefined) {
+      updateData.description = String(description ?? '').trim();
     }
 
-    if (updateData.sortOrder !== undefined) {
-      updateData.sortOrder = Number.isFinite(Number(updateData.sortOrder)) ? Number(updateData.sortOrder) : 0;
+    if (sortOrder !== undefined) {
+      updateData.sortOrder = Number.isFinite(Number(sortOrder)) ? Number(sortOrder) : 0;
     }
 
-    if (updateData.isActive !== undefined) {
-      updateData.isActive = Boolean(updateData.isActive);
+    if (isActive !== undefined) {
+      updateData.isActive = Boolean(isActive);
     }
 
     const updated = await Sponsor.findOneAndUpdate(
       buildSponsorIdQuery(idParam),
       { $set: updateData },
-      { new: true }
+      { new: true, runValidators: true }
     );
 
     if (!updated) {
@@ -116,7 +117,10 @@ router.put('/:id', requireAuth, requireDatabase, async (req, res, next) => {
   } catch (err) {
     next(err);
   }
-});
+};
+
+router.patch('/:id', requireAuth, requireDatabase, updateSponsorHandler);
+router.put('/:id', requireAuth, requireDatabase, updateSponsorHandler);
 
 // DELETE /api/sponsors/:id (Admin only: delete sponsor)
 router.delete('/:id', requireAuth, requireDatabase, async (req, res, next) => {
