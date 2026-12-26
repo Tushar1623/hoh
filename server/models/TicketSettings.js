@@ -22,7 +22,7 @@ const ticketSettingsSchema = new mongoose.Schema({
   },
   availability: {
     type: String,
-    enum: ['OPEN', 'SOLD_OUT', 'COMING_SOON'],
+    enum: ['OPEN', 'FAST_FILLING', 'SOLD_OUT', 'COMING_SOON'],
     default: 'OPEN'
   }
 }, {

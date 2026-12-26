@@ -1,6 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { api } from '../services/api.js';
 
+function toDateTimeLocalValue(value) {
+  const d = value ? new Date(value) : new Date();
+  if (isNaN(d.getTime())) return '';
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
 export const Events = () => {
   const [events, setEvents] = useState([]);
   const [editingEvent, setEditingEvent] = useState(null);
@@ -33,7 +40,7 @@ export const Events = () => {
       title: '',
       city: '',
       venue: '',
-      dateTime: nextDate.toISOString().slice(0, 16), // Format for datetime-local
+      dateTime: toDateTimeLocalValue(nextDate), // Format for datetime-local in local timezone
       prize: '₹20,000',
       generalPrice: 399,
       vipPrice: 699,
@@ -46,17 +53,9 @@ export const Events = () => {
   };
 
   const handleEdit = (ev) => {
-    // Format ISO string to datetime-local format YYYY-MM-DDTHH:mm
-    let dt = '';
-    try {
-      dt = new Date(ev.dateTime).toISOString().slice(0, 16);
-    } catch {
-      dt = '';
-    }
-
     setEditingEvent({
       ...ev,
-      dateTime: dt
+      dateTime: toDateTimeLocalValue(ev.dateTime)
     });
     setSaveMsg(null);
   };

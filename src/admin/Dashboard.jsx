@@ -26,7 +26,11 @@ export const Dashboard = () => {
           if (appRes.status === 'fulfilled') setApps(appRes.value || []);
           if (vidRes.status === 'fulfilled') setVideo(vidRes.value);
           if (sponsorsRes.status === 'fulfilled') setSponsors(sponsorsRes.value || []);
-          if (healthRes.status === 'fulfilled') setDbStatus(healthRes.value);
+          if (healthRes.status === 'fulfilled') {
+            setDbStatus(healthRes.value);
+          } else if (healthRes.reason?.code === 'DATABASE_UNAVAILABLE' || healthRes.reason?.status === 503) {
+            setDbStatus({ database: 'disconnected' });
+          }
         }
       } catch (err) {
         console.error('Failed to load dashboard:', err);
@@ -94,7 +98,9 @@ export const Dashboard = () => {
             <div className="stat-card">
               <span className="stat-label">FEATURED VIDEO</span>
               <span className="stat-val" style={{ fontSize: '18px' }}>
-                {video?.title ? video.title.slice(0, 22) + '...' : 'None'}
+                {video?.title
+                  ? (video.title.length > 22 ? `${video.title.slice(0, 22)}...` : video.title)
+                  : 'None'}
               </span>
               <span className="stat-sub">Homepage Highlight</span>
               <Link to="/admin/video" className="stat-link">Update Video &rarr;</Link>

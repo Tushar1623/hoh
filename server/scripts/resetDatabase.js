@@ -7,8 +7,10 @@ import mongoose from 'mongoose';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-dotenv.config({ path: path.resolve(process.cwd(), '.env') });
-dotenv.config({ path: path.resolve(__dirname, '../../.env') });
+dotenv.config({
+  path: [path.resolve(process.cwd(), '.env'), path.resolve(__dirname, '../../.env')],
+  quiet: true
+});
 
 import Application from '../models/Application.js';
 import Event from '../models/Event.js';

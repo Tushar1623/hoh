@@ -104,6 +104,26 @@ app.use('/api', cors({
   credentials: true
 }));
 
+// API Root Endpoint
+app.get('/api', (req, res) => {
+  res.status(200).json({
+    success: true,
+    service: 'House of Humour API',
+    database: getDatabaseStatus(),
+    endpoints: {
+      health: '/api/health',
+      events: '/api/events',
+      nextEvent: '/api/events/next',
+      video: '/api/video',
+      tickets: '/api/tickets',
+      sponsors: '/api/sponsors',
+      settings: '/api/settings',
+      applications: '/api/applications',
+      auth: '/api/auth'
+    }
+  });
+});
+
 // Health Check Endpoint (Section 7)
 app.get('/api/health', (req, res) => {
   const dbStatus = getDatabaseStatus();
@@ -147,6 +167,18 @@ app.get('{*splat}', (req, res, next) => {
   const indexPath = path.resolve(distPath, 'index.html');
   if (fs.existsSync(indexPath)) {
     return res.sendFile(indexPath);
+  }
+
+  if (req.path === '/') {
+    return res.status(200).json({
+      success: true,
+      service: 'House of Humour API',
+      status: 'running',
+      endpoints: {
+        api: '/api',
+        health: '/api/health'
+      }
+    });
   }
 
   next();

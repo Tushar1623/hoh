@@ -6,8 +6,10 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 // 1. Load environment variables BEFORE accessing process.env (Section 2 & 6)
-dotenv.config({ path: path.resolve(process.cwd(), '.env') });
-dotenv.config({ path: path.resolve(__dirname, '../.env') });
+dotenv.config({
+  path: [path.resolve(process.cwd(), '.env'), path.resolve(__dirname, '../.env')],
+  quiet: true
+});
 
 import app from './app.js';
 import { connectDB, getDatabaseStatus } from './db.js';

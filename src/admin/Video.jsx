@@ -19,7 +19,14 @@ export const Video = () => {
     try {
       setLoading(true);
       const data = await api.getFeaturedVideo();
-      if (data) setVideo(data);
+      const parsed = data?.video !== undefined ? data.video : data;
+      if (parsed) {
+        setVideo({
+          title: parsed.title || '',
+          youtubeUrl: parsed.youtubeUrl || '',
+          thumbnail: parsed.thumbnail || ''
+        });
+      }
     } catch (err) {
       console.error('Failed to load video:', err);
     } finally {

@@ -6,9 +6,11 @@ import { fileURLToPath } from 'url';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-// Ensure dotenv is loaded
-dotenv.config({ path: path.resolve(process.cwd(), '.env') });
-dotenv.config({ path: path.resolve(__dirname, '../.env') });
+// Ensure dotenv is loaded silently if imported standalone
+dotenv.config({
+  path: [path.resolve(process.cwd(), '.env'), path.resolve(__dirname, '../.env')],
+  quiet: true
+});
 
 // Disable Mongoose command buffering so queries fail immediately if disconnected
 mongoose.set('bufferCommands', false);
