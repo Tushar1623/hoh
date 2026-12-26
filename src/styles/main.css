@@ -2480,6 +2480,7 @@ button:disabled {
   flex-direction: column;
   transition: transform var(--transition), border-color var(--transition), box-shadow var(--transition);
   min-width: 0;
+  cursor: pointer;
 }
 
 .season-card:hover {
@@ -3140,6 +3141,13 @@ button:disabled {
   gap: 6px;
   flex-wrap: wrap;
   margin-left: auto;
+}
+
+@media (min-width: 961px) {
+  .recap-player-column {
+    position: sticky;
+    top: 92px;
+  }
 }
 
 @media (max-width: 960px) {

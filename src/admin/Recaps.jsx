@@ -221,6 +221,9 @@ export const Recaps = () => {
     if (!editingSeason.title.trim()) {
       return alert('Please enter a season title.');
     }
+    if (editingSeason.youtubePlaylistId.trim() && !getYouTubePlaylistId(editingSeason.youtubePlaylistId)) {
+      return alert('Please enter a valid YouTube playlist URL or playlist ID.');
+    }
 
     try {
       setSaving(true);

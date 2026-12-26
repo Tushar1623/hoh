@@ -286,6 +286,7 @@ export const Recap = () => {
                     <article
                       key={sid}
                       className={`season-card ${isActive ? 'active' : ''}`}
+                      onClick={() => handleSelectSeason(season)}
                     >
                       <div className="season-card-media">
                         {showCover ? (
@@ -329,7 +330,10 @@ export const Recap = () => {
                           <button
                             type="button"
                             className={`btn btn-sm ${isActive ? 'btn-primary' : 'btn-secondary'}`}
-                            onClick={() => handleSelectSeason(season)}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleSelectSeason(season);
+                            }}
                           >
                             {isActive ? 'WATCHING' : 'WATCH SEASON'}
                           </button>
