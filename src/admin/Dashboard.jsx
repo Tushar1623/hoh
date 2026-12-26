@@ -7,6 +7,7 @@ export const Dashboard = () => {
   const [apps, setApps] = useState([]);
   const [video, setVideo] = useState(null);
   const [sponsors, setSponsors] = useState([]);
+  const [recaps, setRecaps] = useState([]);
   const [dbStatus, setDbStatus] = useState(null);
   const [loading, setLoading] = useState(true);
 
@@ -14,11 +15,12 @@ export const Dashboard = () => {
     let mounted = true;
     async function load() {
       try {
-        const [evRes, appRes, vidRes, sponsorsRes, healthRes] = await Promise.allSettled([
+        const [evRes, appRes, vidRes, sponsorsRes, recapsRes, healthRes] = await Promise.allSettled([
           api.getNextEvent(),
           api.getApplications(),
           api.getFeaturedVideo(),
           api.getAdminSponsors(),
+          api.getAdminRecapSeasons(),
           api.getHealth()
         ]);
         if (mounted) {
@@ -26,6 +28,7 @@ export const Dashboard = () => {
           if (appRes.status === 'fulfilled') setApps(appRes.value || []);
           if (vidRes.status === 'fulfilled') setVideo(vidRes.value);
           if (sponsorsRes.status === 'fulfilled') setSponsors(sponsorsRes.value || []);
+          if (recapsRes.status === 'fulfilled') setRecaps(recapsRes.value || []);
           if (healthRes.status === 'fulfilled') {
             setDbStatus(healthRes.value);
           } else if (healthRes.reason?.code === 'DATABASE_UNAVAILABLE' || healthRes.reason?.status === 503) {
@@ -113,6 +116,17 @@ export const Dashboard = () => {
               </span>
               <span className="stat-sub">{sponsors.length} Total Partners</span>
               <Link to="/admin/sponsors" className="stat-link">Manage Sponsors &rarr;</Link>
+            </div>
+
+            <div className="stat-card">
+              <span className="stat-label">SHOW RECAPS</span>
+              <span className="stat-val">
+                {recaps.filter((r) => r.status === 'published').length}
+              </span>
+              <span className="stat-sub">
+                {recaps.length} Seasons • {recaps.reduce((sum, r) => sum + (r.videoCount || 0), 0)} Videos
+              </span>
+              <Link to="/admin/recaps" className="stat-link">Manage Recaps &rarr;</Link>
             </div>
           </div>
 

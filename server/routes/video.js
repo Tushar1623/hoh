@@ -3,15 +3,9 @@ import FeaturedVideo from '../models/FeaturedVideo.js';
 import { requireAuth } from '../middleware/auth.js';
 import { requireDatabase } from '../middleware/database.js';
 import { isValidUrl } from '../utils/validation.js';
+import { extractYouTubeId } from '../utils/youtube.js';
 
 const router = Router();
-
-function extractYouTubeId(url) {
-  if (!url || typeof url !== 'string') return null;
-  const regExp = /^.*(youtu\.be\/|v\/|u\/\w\/|embed\/|shorts\/|live\/|watch\?v=|&v=)([^#&?/]*).*/;
-  const match = url.match(regExp);
-  return (match && match[2].length === 11) ? match[2] : null;
-}
 
 // GET /api/video (Public: single featured video or null)
 router.get('/', requireDatabase, async (req, res, next) => {

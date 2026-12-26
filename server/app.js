@@ -11,6 +11,7 @@ import videoRouter from './routes/video.js';
 import ticketsRouter from './routes/tickets.js';
 import settingsRouter from './routes/settings.js';
 import sponsorsRouter from './routes/sponsors.js';
+import { publicRecapRouter, adminRecapRouter } from './routes/recap.js';
 import authRouter from './routes/auth.js';
 
 import notFound from './middleware/notFound.js';
@@ -119,6 +120,7 @@ app.get('/api', (req, res) => {
       video: '/api/video',
       tickets: '/api/tickets',
       sponsors: '/api/sponsors',
+      recapSeasons: '/api/recap/seasons',
       settings: '/api/settings',
       applications: '/api/applications',
       auth: '/api/auth'
@@ -151,6 +153,9 @@ app.use('/api/events', eventsRouter);
 app.use('/api/video', videoRouter);
 app.use('/api/tickets', ticketsRouter);
 app.use('/api/sponsors', sponsorsRouter);
+app.use('/api/recap', publicRecapRouter);
+app.use('/api/admin/recap', adminRecapRouter);
+app.get('/api/recaps', (req, res) => res.redirect(307, '/api/recap/seasons'));
 app.use('/api/settings', settingsRouter);
 app.use('/api/auth', authRouter);
 

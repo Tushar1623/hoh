@@ -18,6 +18,8 @@ import FeaturedVideo from '../models/FeaturedVideo.js';
 import TicketSettings from '../models/TicketSettings.js';
 import SiteSettings from '../models/SiteSettings.js';
 import Sponsor from '../models/Sponsor.js';
+import RecapSeason from '../models/RecapSeason.js';
+import RecapVideo from '../models/RecapVideo.js';
 import AdminSession from '../models/AdminSession.js';
 
 function askConfirmation(question) {
@@ -86,6 +88,12 @@ async function resetDatabase() {
 
     const sponsorResult = await Sponsor.deleteMany({});
     console.log(`- Sponsors deleted: ${sponsorResult.deletedCount}`);
+
+    const recapVideoResult = await RecapVideo.deleteMany({});
+    console.log(`- Recap Videos deleted: ${recapVideoResult.deletedCount}`);
+
+    const recapSeasonResult = await RecapSeason.deleteMany({});
+    console.log(`- Recap Seasons deleted: ${recapSeasonResult.deletedCount}`);
 
     const sessionResult = await AdminSession.deleteMany({});
     console.log(`- Admin Sessions deleted: ${sessionResult.deletedCount}`);

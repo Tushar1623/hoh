@@ -8,6 +8,7 @@ import WhatsAppButton from './components/WhatsAppButton.jsx';
 import Home from './pages/Home.jsx';
 import Participate from './pages/Participate.jsx';
 import Tickets from './pages/Tickets.jsx';
+import Recap from './pages/Recap.jsx';
 import Sponsors from './pages/Sponsors.jsx';
 import NotFound from './pages/NotFound.jsx';
 
@@ -19,6 +20,7 @@ const AdminApplications = lazy(() => import('./admin/Applications.jsx'));
 const AdminVideo = lazy(() => import('./admin/Video.jsx'));
 const AdminTickets = lazy(() => import('./admin/Tickets.jsx'));
 const AdminSponsors = lazy(() => import('./admin/Sponsors.jsx'));
+const AdminRecaps = lazy(() => import('./admin/Recaps.jsx'));
 const AdminSettings = lazy(() => import('./admin/Settings.jsx'));
 
 const PublicLayout = () => (
@@ -49,6 +51,8 @@ export const App = () => {
           <Route path="/" element={<Home />} />
           <Route path="/participate" element={<Participate />} />
           <Route path="/tickets" element={<Tickets />} />
+          <Route path="/recap" element={<Recap />} />
+          <Route path="/recap/:slug" element={<Recap />} />
           <Route path="/sponsors" element={<Sponsors />} />
           <Route path="*" element={<NotFound />} />
         </Route>
@@ -76,6 +80,7 @@ export const App = () => {
           <Route path="video" element={<AdminVideo />} />
           <Route path="tickets" element={<AdminTickets />} />
           <Route path="sponsors" element={<AdminSponsors />} />
+          <Route path="recaps" element={<AdminRecaps />} />
           <Route path="settings" element={<AdminSettings />} />
         </Route>
       </Routes>

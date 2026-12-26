@@ -20,6 +20,8 @@ export const Footer = () => {
             <span className="footer-nav-divider">|</span>
             <Link to="/tickets">Tickets</Link>
             <span className="footer-nav-divider">|</span>
+            <Link to="/recap">Recap</Link>
+            <span className="footer-nav-divider">|</span>
             <Link to="/sponsors">Sponsors</Link>
           </nav>
         </div>

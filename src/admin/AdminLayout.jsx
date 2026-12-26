@@ -8,12 +8,32 @@ export const AdminLayout = () => {
   const navigate = useNavigate();
 
   useEffect(() => {
-    const isAuthed = api.isAuthenticated();
-    if (!isAuthed) {
-      navigate('/admin/login', { replace: true });
-    } else {
-      setAuthChecked(true);
+    let mounted = true;
+
+    async function checkSession() {
+      if (!api.isAuthenticated()) {
+        navigate('/admin/login', { replace: true });
+        return;
+      }
+
+      try {
+        const valid = await api.verifyAuth({ strict: true });
+        if (!mounted) return;
+        if (!valid) {
+          navigate('/admin/login', { replace: true });
+        } else {
+          setAuthChecked(true);
+        }
+      } catch {
+        // Keep user on panel if backend/DB is temporarily unreachable so dashboard banners can display
+        if (mounted) {
+          setAuthChecked(api.isAuthenticated());
+        }
+      }
     }
+
+    checkSession();
+    return () => { mounted = false; };
   }, [navigate]);
 
   const handleLogout = async () => {
@@ -77,6 +97,10 @@ export const AdminLayout = () => {
           <NavLink to="/admin/sponsors" className={({ isActive }) => `admin-nav-item ${isActive ? 'active' : ''}`} onClick={closeSidebar}>
             <span className="material-symbols-outlined">handshake</span>
             <span>Sponsors</span>
+          </NavLink>
+          <NavLink to="/admin/recaps" className={({ isActive }) => `admin-nav-item ${isActive ? 'active' : ''}`} onClick={closeSidebar}>
+            <span className="material-symbols-outlined">movie_filter</span>
+            <span>Recaps</span>
           </NavLink>
           <NavLink to="/admin/settings" className={({ isActive }) => `admin-nav-item ${isActive ? 'active' : ''}`} onClick={closeSidebar}>
             <span className="material-symbols-outlined">settings</span>

@@ -76,6 +76,7 @@ export const Navbar = () => {
               <li><NavLink to="/" end className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>HOME</NavLink></li>
               <li><NavLink to="/participate" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>PARTICIPATE</NavLink></li>
               <li><NavLink to="/tickets" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>TICKETS</NavLink></li>
+              <li><NavLink to="/recap" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>RECAP</NavLink></li>
               <li><NavLink to="/sponsors" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>SPONSORS</NavLink></li>
             </ul>
           </nav>
@@ -128,6 +129,13 @@ export const Navbar = () => {
               onClick={closeMenu}
             >
               TICKETS
+            </NavLink>
+            <NavLink
+              to="/recap"
+              className={({ isActive }) => `mobile-nav-link ${isActive ? 'active' : ''}`}
+              onClick={closeMenu}
+            >
+              RECAP
             </NavLink>
             <NavLink
               to="/sponsors"

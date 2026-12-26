@@ -1,8 +1,12 @@
-// Centralized API Base URL configuration
-const API_BASE = (
+// Centralized API Base URL configuration (always ensures /api suffix)
+const RAW_API_BASE = (
   import.meta.env.VITE_API_URL?.trim() ||
   (import.meta.env.PROD ? 'https://hoh-backend.onrender.com/api' : 'http://localhost:5000/api')
 ).replace(/\/+$/, '');
+
+const API_BASE = (RAW_API_BASE === '/api' || RAW_API_BASE.endsWith('/api'))
+  ? RAW_API_BASE
+  : `${RAW_API_BASE}/api`;
 
 async function request(endpoint, options = {}) {
   const cleanPath = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
@@ -33,10 +37,20 @@ async function request(endpoint, options = {}) {
   const data = isJson ? await response.json() : null;
 
   if (!response.ok) {
+    if (response.status === 401 && cleanPath !== '/auth/login') {
+      sessionStorage.removeItem('hoh_admin_token');
+    }
     const errorMsg = data?.error || data?.message || `Request failed with status ${response.status}`;
     const err = new Error(errorMsg);
     err.status = response.status;
     err.code = data?.code;
+    throw err;
+  }
+
+  if (response.status !== 204 && !isJson) {
+    const err = new Error('Unexpected non-JSON response from API server.');
+    err.status = response.status;
+    err.code = 'INVALID_RESPONSE';
     throw err;
   }
 
@@ -79,6 +93,28 @@ export const api = {
   // Public Sponsors
   getSponsors() {
     return request('/sponsors');
+  },
+
+  // Public Recaps (Season-wise Playlist)
+  getRecapSeasons() {
+    return request('/recap/seasons');
+  },
+
+  getRecapSeason(slug) {
+    return request(`/recap/seasons/${encodeURIComponent(slug)}`);
+  },
+
+  getRecapSeasonVideos(slug) {
+    return request(`/recap/seasons/${encodeURIComponent(slug)}/videos`);
+  },
+
+  getRecapVideo(id) {
+    return request(`/recap/videos/${encodeURIComponent(id)}`);
+  },
+
+  // Legacy alias
+  getRecaps() {
+    return request('/recap/seasons');
   },
 
   // Public Contestant Application
@@ -176,6 +212,63 @@ export const api = {
     });
   },
 
+  // Admin Recap Seasons & Playlist Videos
+  getAdminRecapSeasons() {
+    return request('/admin/recap/seasons');
+  },
+
+  createRecapSeason(seasonData) {
+    return request('/admin/recap/seasons', {
+      method: 'POST',
+      body: JSON.stringify(seasonData)
+    });
+  },
+
+  updateRecapSeason(id, seasonData) {
+    return request(`/admin/recap/seasons/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      body: JSON.stringify(seasonData)
+    });
+  },
+
+  deleteRecapSeason(id, { cascade = false } = {}) {
+    const query = cascade ? '?cascade=true' : '';
+    return request(`/admin/recap/seasons/${encodeURIComponent(id)}${query}`, {
+      method: 'DELETE'
+    });
+  },
+
+  getAdminRecapSeasonVideos(seasonId) {
+    return request(`/admin/recap/seasons/${encodeURIComponent(seasonId)}/videos`);
+  },
+
+  createRecapVideo(seasonId, videoData) {
+    return request(`/admin/recap/seasons/${encodeURIComponent(seasonId)}/videos`, {
+      method: 'POST',
+      body: JSON.stringify(videoData)
+    });
+  },
+
+  updateRecapVideo(id, videoData) {
+    return request(`/admin/recap/videos/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      body: JSON.stringify(videoData)
+    });
+  },
+
+  reorderRecapVideos(seasonId, orderedIds) {
+    return request(`/admin/recap/seasons/${encodeURIComponent(seasonId)}/videos/reorder`, {
+      method: 'PATCH',
+      body: JSON.stringify({ orderedIds })
+    });
+  },
+
+  deleteRecapVideo(id) {
+    return request(`/admin/recap/videos/${encodeURIComponent(id)}`, {
+      method: 'DELETE'
+    });
+  },
+
   // Admin Settings
   updateSettings(settingsData) {
     return request('/settings', {
@@ -207,11 +300,14 @@ export const api = {
     }
   },
 
-  async verifyAuth() {
+  async verifyAuth({ strict = false } = {}) {
     try {
       const res = await request('/auth/verify');
       return Boolean(res?.authenticated);
-    } catch {
+    } catch (err) {
+      if (strict && err?.status !== 401) {
+        throw err;
+      }
       return false;
     }
   },
