@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { api } from '../services/api.js';
+import { useEscapeKey } from '../hooks/useEscapeKey.js';
 
 export const Sponsors = () => {
   const [sponsors, setSponsors] = useState([]);
@@ -7,6 +8,8 @@ export const Sponsors = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [partnerModalOpen, setPartnerModalOpen] = useState(false);
+
+  useEscapeKey(partnerModalOpen, () => setPartnerModalOpen(false));
 
   useEffect(() => {
     let isMounted = true;

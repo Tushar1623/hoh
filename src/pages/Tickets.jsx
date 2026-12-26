@@ -36,6 +36,14 @@ export const Tickets = () => {
   const generalPrice = event?.generalPrice || ticketSettings?.generalPrice || 399;
   const vipPrice = event?.vipPrice || ticketSettings?.vipPrice || 699;
   const bookingUrl = event?.bookingUrl || ticketSettings?.bookingUrl || '';
+  const availability = ticketSettings?.availability || 'OPEN';
+  const isSoldOut = availability === 'SOLD_OUT';
+  const availabilityLabel = {
+    OPEN: 'TICKETS AVAILABLE',
+    FAST_FILLING: 'FAST FILLING',
+    COMING_SOON: 'COMING SOON',
+    SOLD_OUT: 'SOLD OUT'
+  }[availability] || 'TICKETS AVAILABLE';
 
   const eventDate = event?.dateTime ? new Date(event.dateTime) : null;
   const formattedDate = eventDate && !isNaN(eventDate.getTime())
@@ -88,7 +96,12 @@ export const Tickets = () => {
           <div className="tickets-layout">
             {/* Event Summary Box */}
             <div className="ticket-event-summary">
-              <div className="summary-badge">{event.city} CHAPTER</div>
+              <div className="summary-top-row">
+                <div className="summary-badge">{event.city} CHAPTER</div>
+                <span className={`ticket-availability-pill avail-${availability.toLowerCase()}`}>
+                  {availabilityLabel}
+                </span>
+              </div>
               <h2 className="summary-title">{event.title}</h2>
               <div className="summary-meta-grid">
                 <div className="meta-item">
@@ -135,8 +148,9 @@ export const Tickets = () => {
                   type="button"
                   className="btn btn-secondary btn-block"
                   onClick={() => handleBook('General')}
+                  disabled={isSoldOut}
                 >
-                  {bookingUrl ? 'BOOK NOW' : 'RESERVE VIA WHATSAPP'}
+                  {isSoldOut ? 'SOLD OUT' : (bookingUrl ? 'BOOK NOW' : 'RESERVE VIA WHATSAPP')}
                 </button>
               </div>
 
@@ -160,8 +174,9 @@ export const Tickets = () => {
                   type="button"
                   className="btn btn-primary btn-block"
                   onClick={() => handleBook('VIP')}
+                  disabled={isSoldOut}
                 >
-                  {bookingUrl ? 'BOOK NOW' : 'RESERVE VIA WHATSAPP'}
+                  {isSoldOut ? 'SOLD OUT' : (bookingUrl ? 'BOOK NOW' : 'RESERVE VIA WHATSAPP')}
                 </button>
               </div>
             </div>
@@ -172,9 +187,13 @@ export const Tickets = () => {
                 info
               </span>
               <span>
-                {bookingUrl
-                  ? 'Official online booking link configured for this tour chapter.'
-                  : 'Ticket booking gateway integration coming soon. Use WhatsApp reservation for instant seat confirmation.'}
+                {isSoldOut
+                  ? 'Passes for this chapter are currently sold out.'
+                  : availability === 'COMING_SOON'
+                    ? 'Online booking opens soon. Use WhatsApp reservation for priority updates.'
+                    : bookingUrl
+                      ? 'Official online booking link configured for this tour chapter.'
+                      : 'Ticket booking gateway integration coming soon. Use WhatsApp reservation for instant seat confirmation.'}
               </span>
             </div>
           </div>

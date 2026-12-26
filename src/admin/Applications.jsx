@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { api } from '../services/api.js';
+import { useEscapeKey } from '../hooks/useEscapeKey.js';
 
 export const Applications = () => {
   const [apps, setApps] = useState([]);
@@ -7,6 +8,8 @@ export const Applications = () => {
   const [selectedApp, setSelectedApp] = useState(null);
   const [loading, setLoading] = useState(true);
   const [dbError, setDbError] = useState(null);
+
+  useEscapeKey(Boolean(selectedApp), () => setSelectedApp(null));
 
   useEffect(() => {
     loadApps(search);

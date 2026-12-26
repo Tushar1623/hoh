@@ -61,6 +61,7 @@ export const Login = () => {
             <input
               id="password"
               type="password"
+              autoComplete="current-password"
               placeholder="Enter password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}

@@ -161,6 +161,7 @@ export const Participate = () => {
                   id="name"
                   name="name"
                   type="text"
+                  autoComplete="name"
                   required
                   placeholder="e.g. Rahul Verma"
                   value={formData.name}
@@ -176,6 +177,8 @@ export const Participate = () => {
                     id="phone"
                     name="phone"
                     type="tel"
+                    inputMode="tel"
+                    autoComplete="tel"
                     required
                     placeholder="+91 98765 43210"
                     value={formData.phone}
@@ -190,6 +193,8 @@ export const Participate = () => {
                     id="email"
                     name="email"
                     type="email"
+                    inputMode="email"
+                    autoComplete="email"
                     required
                     placeholder="name@domain.com"
                     value={formData.email}
@@ -205,6 +210,7 @@ export const Participate = () => {
                   id="city"
                   name="city"
                   type="text"
+                  autoComplete="address-level2"
                   required
                   placeholder="e.g. Kolkata, Mumbai, Delhi NCR, Bengaluru, Pune"
                   value={formData.city}
@@ -219,6 +225,7 @@ export const Participate = () => {
                   id="performanceVideo"
                   name="performanceVideo"
                   type="url"
+                  inputMode="url"
                   required
                   placeholder="https://youtube.com/watch?v=... or Google Drive / Reel"
                   value={formData.performanceVideo}

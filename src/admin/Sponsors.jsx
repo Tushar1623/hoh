@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { api } from '../services/api.js';
+import { useEscapeKey } from '../hooks/useEscapeKey.js';
 
 export const Sponsors = () => {
   const [sponsors, setSponsors] = useState([]);
@@ -9,6 +10,8 @@ export const Sponsors = () => {
   const [saveMsg, setSaveMsg] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [logoInputMode, setLogoInputMode] = useState('upload'); // 'upload' or 'url'
+
+  useEscapeKey(Boolean(editingSponsor), () => setEditingSponsor(null));
 
   useEffect(() => {
     loadSponsors();

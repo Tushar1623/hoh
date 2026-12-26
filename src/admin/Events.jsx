@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { api } from '../services/api.js';
+import { useEscapeKey } from '../hooks/useEscapeKey.js';
 
 function toDateTimeLocalValue(value) {
   const d = value ? new Date(value) : new Date();
@@ -13,6 +14,8 @@ export const Events = () => {
   const [editingEvent, setEditingEvent] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saveMsg, setSaveMsg] = useState(null);
+
+  useEscapeKey(Boolean(editingEvent), () => setEditingEvent(null));
 
   useEffect(() => {
     loadEvents();
