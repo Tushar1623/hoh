@@ -15,7 +15,8 @@ import app from './app.js';
 import { connectDB, getDatabaseStatus } from './db.js';
 import { ensureDatabaseStructure } from './initDatabase.js';
 
-const PORT = parseInt(process.env.PORT, 10) || 5000;
+const rawPort = process.env.PORT?.trim();
+const PORT = rawPort ? (/^\d+$/.test(rawPort) ? Number(rawPort) : rawPort) : 5000;
 
 // 2. Validate environment variables
 function validateEnvironment() {

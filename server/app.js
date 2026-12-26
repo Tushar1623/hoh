@@ -82,6 +82,8 @@ app.use('/api', cors({
       'http://127.0.0.1:3000',
       'http://localhost:5000',
       'http://127.0.0.1:5000',
+      'https://hohofficial.com',
+      'https://www.hohofficial.com',
       ...parseConfiguredOrigins(rawFrontendUrl),
       ...parseConfiguredOrigins(rawCorsOrigins)
     ]);
